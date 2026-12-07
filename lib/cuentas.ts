@@ -47,7 +47,8 @@ export type ModuloCuenta =
   | "contenido"
   | "reuniones"
   | "crm"
-  | "pulso";
+  | "pulso"
+  | "colun";
 
 export type CuentaId = "demo" | "adoops" | "soho" | "personal";
 
@@ -79,7 +80,9 @@ export const CUENTAS: Cuenta[] = [
     // Solo lo que el equipo usa para vender: el CRM y Pulso IA. El resto del
     // tablero —panel, prospección, fuentes, contenido, reuniones— se sacó de acá
     // el 13-10-2026 y vive en Demo, que es donde se muestra el producto entero.
-    modulos: ["crm", "pulso"],
+    // Colún entra el 07-12-2026: el tablero del programa "IA en acción", con
+    // datos nominales de trabajadores de un cliente. Solo acá, nunca en Demo.
+    modulos: ["crm", "pulso", "colun"],
     color: "#2fa36b",
   },
   {

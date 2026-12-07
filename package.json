@@ -17,7 +17,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:baseline": "node scripts/baseline-migraciones.mjs",
     "vanni:catalogo": "NODE_EXTRA_CA_CERTS=scripts/certs/globalsign-alphassl-2025.crt node scripts/vanni-importar-catalogo.mjs",
-    "test:diag": "node --import tsx --test tests/diagnostico/*.test.ts"
+    "test:diag": "node --import tsx --test tests/diagnostico/*.test.ts",
+    "test:colun": "tsx --test tests/colun-cifras.test.ts"
   },
   "dependencies": {
     "@getbrevo/brevo": "^5.0.4",

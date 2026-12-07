@@ -422,3 +422,10 @@ export * from "./gia";
 // -----------------------------------------------------------------------------
 
 export * from "./diag";
+
+// -----------------------------------------------------------------------------
+// Colún · IA en acción (/dashboard360/colun) — línea base del diagnóstico y
+// configuración del tablero. Las tablas viven en db/colun.ts.
+// -----------------------------------------------------------------------------
+
+export * from "./colun";
