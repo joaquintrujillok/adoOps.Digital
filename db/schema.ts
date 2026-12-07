@@ -417,6 +417,13 @@ export * from "./pulso";
 export * from "./gia";
 
 // -----------------------------------------------------------------------------
+// Motor de diagnóstico en marca blanca (/diagnostico, /d) — primer tenant:
+// Enovus. Las tablas viven en db/diag.ts.
+// -----------------------------------------------------------------------------
+
+export * from "./diag";
+
+// -----------------------------------------------------------------------------
 // Colún · IA en acción (/dashboard360/colun) — línea base del diagnóstico y
 // configuración del tablero. Las tablas viven en db/colun.ts.
 // -----------------------------------------------------------------------------

@@ -132,6 +132,26 @@ export const MODULOS: Modulo[] = [
     nota: "Empresa demo sembrada en código; las entrevistas en vivo de la reunión quedan en gia_* hasta que se limpian.",
   },
   {
+    id: "diagnostico",
+    nombre: "Diagnóstico formativo · panel del vendedor (marca blanca)",
+    ruta: "/diagnostico",
+    estado: "demo",
+    datos: "mixtos",
+    audiencia: "el equipo comercial de Enovus en una reunión",
+    tablas: ["diag_"],
+    nota: "Una oportunidad ficticia sembrada (ficticio = true); las que se crean en vivo durante la demo quedan en diag_* hasta que se limpian.",
+  },
+  {
+    id: "diagnostico-participante",
+    nombre: "Diagnóstico formativo · formulario del participante",
+    ruta: "/d/",
+    estado: "demo",
+    datos: "mixtos",
+    audiencia: "quien abre el enlace del diagnóstico desde su celular",
+    tablas: ["diag_respuestas"],
+    nota: "Público y sin sesión; durante la demo responden personas reales de la reunión con correo o seudónimo.",
+  },
+  {
     id: "pulso-panel",
     nombre: "Pulso IA · panel",
     // Módulo propio del tablero, encendido solo en la cuenta adoOps. Estuvo
