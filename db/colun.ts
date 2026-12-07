@@ -12,6 +12,7 @@
 import {
   boolean,
   index,
+  integer,
   jsonb,
   pgTable,
   serial,
@@ -69,3 +70,36 @@ export const colunConfig = pgTable("colun_config", {
   nota: text("nota"),
   actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * Evaluación de salida (Parte 2): una fila por correo. Se crea al ingresar el
+ * correo y se completa pregunta a pregunta, para que la persona pueda retomar.
+ *
+ * `tokenHash` es el SHA-256 del token que guarda el navegador: con él se
+ * devuelven las respuestas parciales. Quien entra con el mismo correo desde
+ * otro dispositivo puede seguir, pero no ve lo que ya se respondió.
+ *
+ * El puntaje no se guarda: se calcula al leer, con `lib/colun/salida.ts`, a
+ * partir de `respuestas` y `correccion`. Así una corrección nueva no deja
+ * totales viejos colgando.
+ */
+export const colunSalida = pgTable(
+  "colun_salida",
+  {
+    id: serial("id").primaryKey(),
+    correo: varchar("correo", { length: 254 }).notNull(),
+    /** Id en colun_participantes si el correo existe en la línea base; null = sin pareja. */
+    participanteId: integer("participante_id"),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    estado: varchar("estado", { length: 12 }).notNull().default("en_curso"),
+    respuestas: jsonb("respuestas").notNull().default({}),
+    /** Corrección de los ejercicios 13–15 por el equipo evaluador. */
+    correccion: jsonb("correccion"),
+    /** Propuesta de puntajes de la IA; el evaluador decide. */
+    sugerencia: jsonb("sugerencia"),
+    iniciadoEn: timestamp("iniciado_en", { withTimezone: true }).defaultNow().notNull(),
+    actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).defaultNow().notNull(),
+    completadoEn: timestamp("completado_en", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("colun_salida_correo_idx").on(t.correo)],
+);

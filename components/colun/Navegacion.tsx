@@ -16,6 +16,7 @@ const PESTANAS = [
   { href: `${BASE}/matriz`, etiqueta: "Matriz de continuidad" },
   { href: `${BASE}/personas`, etiqueta: "Personas" },
   { href: `${BASE}/oportunidades`, etiqueta: "Banco de oportunidades" },
+  { href: `${BASE}/salida`, etiqueta: "Evaluación de salida" },
 ];
 
 const NIVELES = ["Inicial", "En desarrollo", "Aplicado", "Consolidado"];
@@ -54,6 +55,8 @@ export default function Navegacion({ gerencias }: { gerencias: { gerencia: strin
     href === BASE ? ruta === BASE : ruta === href || ruta.startsWith(`${href}/`);
 
   const hayFiltro = GLOBALES.some((k) => params.get(k));
+  // La evaluación de salida no se filtra por la línea base: sin barra de filtros.
+  const conFiltros = !ruta.startsWith(`${BASE}/salida`);
 
   return (
     <div className="space-y-4">
@@ -64,60 +67,62 @@ export default function Navegacion({ gerencias }: { gerencias: { gerencia: strin
           </Link>
         ))}
       </nav>
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--d360-border)] bg-white px-4 py-3">
-        <span className="colun-titulo-seccion">Filtros</span>
-        <label className="flex min-w-0 max-w-full items-center gap-2 text-[13px]">
-          <span className="text-[var(--d360-ink-2)]">Gerencia</span>
-          <select
-            className="colun-campo min-w-0 max-w-[260px] flex-1"
-            value={params.get("gerencia") ?? ""}
-            onChange={(e) => fijar("gerencia", e.target.value)}
+      {conFiltros && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--d360-border)] bg-white px-4 py-3">
+          <span className="colun-titulo-seccion">Filtros</span>
+          <label className="flex min-w-0 max-w-full items-center gap-2 text-[13px]">
+            <span className="text-[var(--d360-ink-2)]">Gerencia</span>
+            <select
+              className="colun-campo min-w-0 max-w-[260px] flex-1"
+              value={params.get("gerencia") ?? ""}
+              onChange={(e) => fijar("gerencia", e.target.value)}
+            >
+              <option value="">Todas</option>
+              {gerencias.map((g) => (
+                <option key={g.gerencia} value={g.gerencia}>
+                  {g.gerencia} ({g.n})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-[13px]">
+            <span className="text-[var(--d360-ink-2)]">Nivel</span>
+            <select
+              className="colun-campo"
+              value={params.get("nivel") ?? ""}
+              onChange={(e) => fijar("nivel", e.target.value)}
+            >
+              <option value="">Todos</option>
+              {NIVELES.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label
+            className="flex cursor-pointer items-center gap-2 text-[13px]"
+            title="37 personas respondieron desde el 11 de noviembre, cuando ya podían haber tenido clases."
           >
-            <option value="">Todas</option>
-            {gerencias.map((g) => (
-              <option key={g.gerencia} value={g.gerencia}>
-                {g.gerencia} ({g.n})
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 text-[13px]">
-          <span className="text-[var(--d360-ink-2)]">Nivel</span>
-          <select
-            className="colun-campo"
-            value={params.get("nivel") ?? ""}
-            onChange={(e) => fijar("nivel", e.target.value)}
-          >
-            <option value="">Todos</option>
-            {NIVELES.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label
-          className="flex cursor-pointer items-center gap-2 text-[13px]"
-          title="37 personas respondieron desde el 11 de noviembre, cuando ya podían haber tenido clases."
-        >
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-[var(--colun-rojo)]"
-            checked={params.get("tardios") === "no"}
-            onChange={(e) => fijar("tardios", e.target.checked ? "no" : "")}
-          />
-          <span className="text-[var(--d360-ink-2)]">Excluir respuestas desde el 11-nov</span>
-        </label>
-        {hayFiltro && (
-          <button
-            type="button"
-            className="ml-auto text-[13px] font-semibold text-[var(--colun-rojo)] hover:underline"
-            onClick={() => router.push(ruta)}
-          >
-            Quitar filtros
-          </button>
-        )}
-      </div>
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-[var(--colun-rojo)]"
+              checked={params.get("tardios") === "no"}
+              onChange={(e) => fijar("tardios", e.target.checked ? "no" : "")}
+            />
+            <span className="text-[var(--d360-ink-2)]">Excluir respuestas desde el 11-nov</span>
+          </label>
+          {hayFiltro && (
+            <button
+              type="button"
+              className="ml-auto text-[13px] font-semibold text-[var(--colun-rojo)] hover:underline"
+              onClick={() => router.push(ruta)}
+            >
+              Quitar filtros
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

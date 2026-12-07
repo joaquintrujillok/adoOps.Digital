@@ -48,6 +48,22 @@ await sql`
     actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
   )`;
 
+await sql`
+  CREATE TABLE IF NOT EXISTS colun_salida (
+    id SERIAL PRIMARY KEY,
+    correo VARCHAR(254) NOT NULL,
+    participante_id INTEGER,
+    token_hash VARCHAR(64) NOT NULL,
+    estado VARCHAR(12) NOT NULL DEFAULT 'en_curso',
+    respuestas JSONB NOT NULL DEFAULT '{}'::jsonb,
+    correccion JSONB,
+    sugerencia JSONB,
+    iniciado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+    actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+    completado_en TIMESTAMPTZ
+  )`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS colun_salida_correo_idx ON colun_salida (correo)`;
+
 // Valores iniciales. ON CONFLICT DO NOTHING: volver a correr el setup no pisa lo
 // que el equipo haya ajustado desde el tablero.
 await sql`
@@ -59,4 +75,5 @@ await sql`
   ON CONFLICT (clave) DO NOTHING`;
 
 const [{ n }] = await sql`SELECT count(*)::int AS n FROM colun_participantes`;
-console.log(`colun_participantes y colun_config listas. Participantes cargados: ${n}.`);
+const [{ s }] = await sql`SELECT count(*)::int AS s FROM colun_salida`;
+console.log(`colun_participantes, colun_config y colun_salida listas. Participantes: ${n}. Respuestas de salida: ${s}.`);
