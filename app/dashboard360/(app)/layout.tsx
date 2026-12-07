@@ -137,6 +137,12 @@ export default async function Dashboard360AppLayout({
       items: [{ href: "/dashboard360/pulso", etiqueta: "Pulso IA", icono: "◔" }],
     },
     {
+      // Programas con clientes: el diagnóstico, la medición de salida y el
+      // contraste de cada uno. Datos nominales de trabajadores de un cliente.
+      titulo: "Programas",
+      items: [{ href: "/dashboard360/colun", etiqueta: "Colún · IA en acción", icono: "◐" }],
+    },
+    {
       // El mercado va antes que el informe: es el dato que enmarca todo lo
       // demás. Un costo por lead no significa nada sin saber de qué universo
       // salieron esos leads.

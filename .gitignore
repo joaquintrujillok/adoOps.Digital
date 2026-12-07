@@ -57,3 +57,6 @@ Informe*.csv
 # Python
 __pycache__/
 *.pyc
+
+# Insumos de clientes con datos personales: nunca al repositorio.
+_insumos/
