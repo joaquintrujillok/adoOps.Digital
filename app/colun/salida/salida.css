@@ -1,0 +1,414 @@
+/*
+ * Colún · evaluación de salida — marca de colun.cl (Montserrat, rojo #EC4F51,
+ * verdes #40520F / #9CBC43, fondo crema, botones píldora). Variables de tema
+ * arriba: cambiar la marca es cambiar estas líneas.
+ */
+
+.cs-root {
+  --cs-primario: #ec4f51;
+  --cs-primario-oscuro: #c73a3c;
+  --cs-primario-suave: #fde8e8;
+  --cs-acento: #40520f;
+  --cs-acento-suave: #eef4df;
+  --cs-fondo: #fbf8f4;
+  --cs-tarjeta: #ffffff;
+  --cs-tinta: #212529;
+  --cs-tinta-2: #4a4f55;
+  --cs-tenue: #7b7f85;
+  --cs-borde: rgba(33, 37, 41, 0.12);
+  --cs-ambar-suave: #fdf1e1;
+
+  min-height: 100dvh;
+  background: var(--cs-fondo);
+  color: var(--cs-tinta);
+  font-family: var(--font-montserrat), "Montserrat", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.cs-barra {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--cs-fondo) 92%, transparent);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--cs-borde);
+}
+.cs-barra-in {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.cs-logo {
+  height: 34px;
+  width: auto;
+  flex: none;
+}
+.cs-avance {
+  flex: 1;
+  min-width: 0;
+}
+.cs-avance-txt {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cs-tenue);
+  letter-spacing: 0.04em;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.cs-avance-pista {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(33, 37, 41, 0.08);
+  overflow: hidden;
+}
+.cs-avance-pista > i {
+  display: block;
+  height: 100%;
+  background: var(--cs-primario);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.cs-main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 20px 120px;
+}
+
+.cs-seccion {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cs-acento);
+}
+.cs-intro-seccion {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--cs-acento-suave);
+  color: var(--cs-acento);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cs-num {
+  margin-top: 18px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cs-primario);
+}
+.cs-enunciado {
+  margin-top: 4px;
+  font-size: clamp(19px, 4.6vw, 24px);
+  font-weight: 700;
+  line-height: 1.32;
+}
+/* Los ejercicios 13–15 y la 21 son enunciados de varias líneas: más chicos, para que quepa la respuesta. */
+.cs-enunciado.cs-largo {
+  font-size: clamp(16px, 4vw, 19px);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.cs-ayuda {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--cs-tenue);
+}
+.cs-detalle {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--cs-tinta-2);
+}
+.cs-detalle p + p {
+  margin-top: 6px;
+}
+
+.cs-opciones {
+  margin-top: 20px;
+  display: grid;
+  gap: 10px;
+}
+.cs-opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1.5px solid var(--cs-borde);
+  background: var(--cs-tarjeta);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--cs-tinta);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.cs-opcion:hover {
+  border-color: color-mix(in srgb, var(--cs-primario) 50%, transparent);
+}
+.cs-opcion[aria-checked="true"] {
+  border-color: var(--cs-primario);
+  background: var(--cs-primario-suave);
+}
+.cs-opcion:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.cs-marca {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1.5px solid var(--cs-borde);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cs-tinta-2);
+  background: #fff;
+}
+.cs-opcion[aria-checked="true"] .cs-marca {
+  background: var(--cs-primario);
+  border-color: var(--cs-primario);
+  color: #fff;
+}
+.cs-casilla .cs-marca {
+  border-radius: 6px;
+}
+.cs-opcion-txt {
+  padding-top: 3px;
+}
+
+.cs-campo,
+.cs-texto {
+  width: 100%;
+  margin-top: 20px;
+  border: 1.5px solid var(--cs-borde);
+  border-radius: 14px;
+  background: #fff;
+  padding: 14px 16px;
+  font: inherit;
+  font-size: 16px; /* 16px evita el zoom automático de iOS */
+  color: var(--cs-tinta);
+}
+.cs-texto {
+  min-height: 200px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.cs-campo:focus,
+.cs-texto:focus {
+  outline: none;
+  border-color: var(--cs-primario);
+  box-shadow: 0 0 0 3px var(--cs-primario-suave);
+}
+.cs-contador {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--cs-tenue);
+  text-align: right;
+}
+
+.cs-tiempos {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 520px) {
+  .cs-tiempos {
+    grid-template-columns: 1fr;
+  }
+}
+.cs-tiempos label,
+.cs-etiqueta {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cs-tinta-2);
+}
+.cs-tiempos .cs-campo {
+  margin-top: 6px;
+}
+.cs-sub {
+  margin-top: 22px;
+}
+.cs-chips {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cs-chip {
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--cs-borde);
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cs-tinta-2);
+  cursor: pointer;
+}
+.cs-chip[aria-checked="true"] {
+  background: var(--cs-primario);
+  border-color: var(--cs-primario);
+  color: #fff;
+}
+
+.cs-fila {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1.5px solid var(--cs-borde);
+}
+.cs-fila-titulo {
+  font-size: 15px;
+  font-weight: 700;
+}
+.cs-fila-titulo::first-letter {
+  text-transform: uppercase;
+}
+
+.cs-aviso {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--cs-ambar-suave);
+  color: #7a4a10;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.cs-error {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--cs-primario-suave);
+  color: var(--cs-primario-oscuro);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cs-pie {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--cs-fondo) 94%, transparent);
+  backdrop-filter: blur(6px);
+  border-top: 1px solid var(--cs-borde);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.cs-pie-in {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cs-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 26px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--cs-primario);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cs-boton:hover {
+  background: var(--cs-primario-oscuro);
+}
+.cs-boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.cs-boton-sec {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1.5px solid var(--cs-borde);
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cs-tinta-2);
+  cursor: pointer;
+}
+.cs-guardado {
+  font-size: 12px;
+  color: var(--cs-tenue);
+}
+
+.cs-portada {
+  text-align: left;
+}
+.cs-portada-logo {
+  height: 64px;
+  width: auto;
+}
+.cs-portada h1 {
+  margin-top: 26px;
+  font-size: clamp(24px, 6vw, 32px);
+  font-weight: 800;
+  line-height: 1.2;
+}
+.cs-kicker {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cs-primario);
+}
+.cs-portada p {
+  margin-top: 14px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--cs-tinta-2);
+}
+.cs-tarjeta {
+  margin-top: 22px;
+  padding: 20px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid var(--cs-borde);
+}
+.cs-aviso-grande {
+  margin-top: 26px;
+  padding: 22px;
+  border-radius: 20px;
+  background: var(--cs-acento-suave);
+  border: 1px solid color-mix(in srgb, var(--cs-acento) 25%, transparent);
+}
+.cs-aviso-grande h2 {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--cs-acento);
+}
+.cs-aviso-grande p {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--cs-tinta);
+}

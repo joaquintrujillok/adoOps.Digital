@@ -194,7 +194,7 @@ export const MODULOS: Modulo[] = [
     datos: "reales",
     audiencia: "Nelson y Joaquín, y la contraparte de formación de Colún (se la mostramos nosotros)",
     tablas: ["colun_"],
-    nota: "Diagnóstico de 221 trabajadores de Colún con correo, gerencia, cargo y puntajes; sin RUT. Solo con sesión, cuenta adoOps.",
+    nota: "Diagnóstico de 221 trabajadores de Colún con correo, gerencia, cargo y puntajes; sin RUT. Solo con sesión, cuenta adoOps. La evaluación de salida se responde en /colun/salida, pública por enlace y sin login: guarda respuestas, nunca muestra puntajes ni la clave.",
   },
   {
     id: "crm",
