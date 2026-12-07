@@ -63,6 +63,7 @@ const TUNICHE: Credencial = { cookie: "tuniche_session", env: "TUNICHE_SESSION_S
 // Vanni Chile: mismo caso que Tuniche. Es el piloto de otra empresa, con su
 // base de clientes real adentro: cookie y secreto propios, sin excepciones.
 const VANNI: Credencial = { cookie: "vanni_session", env: "VANNI_SESSION_SECRET" };
+const DIAG: Credencial = { cookie: "diag_session", env: "DIAG_SESSION_SECRET" };
 
 // El orden importa: `find` toma la PRIMERA que calce, y /dashboard360/motor
 // también empieza por /dashboard360. La zona del motor va antes o quedaría
@@ -135,6 +136,14 @@ const AREAS: Area[] = [
       "/vanni/descuento",
       "/vanni/cupon",
     ],
+  },
+  {
+    // Motor de diagnóstico en marca blanca. El formulario del participante
+    // (/d/CODIGO) es público y NO pasa por acá.
+    prefijos: ["/diagnostico", "/api/diagnostico"],
+    credenciales: [DIAG],
+    login: "/diagnostico/login",
+    apiPublica: [],
   },
   {
     prefijos: ["/dashboard360", "/api/dashboard360"],
@@ -306,5 +315,7 @@ export const config = {
     // Vanni Chile: todo bajo sesión salvo el webhook, el cron y el pago (ver AREAS).
     "/vanni/:path*",
     "/api/vanni/:path*",
+    "/diagnostico/:path*",
+    "/api/diagnostico/:path*",
   ],
 };
