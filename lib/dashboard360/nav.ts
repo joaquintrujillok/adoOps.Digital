@@ -33,6 +33,7 @@ const RUTAS: [string, ModuloCuenta][] = [
   ["/dashboard360/reuniones", "reuniones"],
   ["/dashboard360/crm", "crm"],
   ["/dashboard360/pulso", "pulso"],
+  ["/dashboard360/colun", "colun"],
   ["/dashboard360", "panel"],
 ];
 
@@ -63,6 +64,7 @@ const ORDEN: ModuloCuenta[] = [
   "reuniones",
   "crm",
   "pulso",
+  "colun",
 ];
 
 /**

@@ -167,6 +167,16 @@ export const MODULOS: Modulo[] = [
     nota: "Cinco preguntas anónimas; los datos de contacto se piden al final y solo con consentimiento, y quedan en Contactos del CRM.",
   },
   {
+    id: "colun",
+    nombre: "Colún · IA en acción",
+    ruta: "/dashboard360/colun",
+    estado: "produccion",
+    datos: "reales",
+    audiencia: "Nelson y Joaquín, y la contraparte de formación de Colún (se la mostramos nosotros)",
+    tablas: ["colun_"],
+    nota: "Diagnóstico de 221 trabajadores de Colún con correo, gerencia, cargo y puntajes; sin RUT. Solo con sesión, cuenta adoOps.",
+  },
+  {
     id: "crm",
     nombre: "CRM Highend",
     ruta: "/crm",

@@ -1,0 +1,151 @@
+/*
+ * Colún · IA en acción — la marca de colun.cl dentro del tablero.
+ *
+ * Tomado de www.colun.cl el 07-12-2026: Montserrat, rojo de botones #EC4F51,
+ * verde oliva #40520F y verde claro #9CBC43 (botones secundarios), bloques en
+ * tonos suaves y botones píldora. Se redefinen los tokens `--d360-*` dentro de
+ * `.colun-root`, así las piezas del tablero (Card, StatTile, BarrasH) se
+ * reutilizan sin duplicarlas.
+ */
+
+.colun-root {
+  --colun-rojo: #ec4f51;
+  --colun-rojo-oscuro: #c73a3c;
+  --colun-rojo-suave: #fde8e8;
+  --colun-verde: #40520f;
+  --colun-verde-claro: #9cbc43;
+  --colun-verde-suave: #eef4df;
+  --colun-ambar: #f2a14a;
+  --colun-celeste: #85aad9;
+  --colun-cafe: #816360;
+  --colun-crema: #fbf8f4;
+
+  --d360-plane: var(--colun-crema);
+  --d360-ink: #212529;
+  --d360-ink-2: #4a4f55;
+  --d360-muted: #7b7f85;
+  --d360-border: rgba(33, 37, 41, 0.1);
+  --d360-brand: var(--colun-rojo);
+  --d360-brand-dark: var(--colun-rojo-oscuro);
+  --d360-brand-soft: var(--colun-rojo-suave);
+
+  --series-1: var(--colun-rojo);
+  --series-2: var(--colun-verde);
+  --series-3: var(--colun-verde-claro);
+  --series-4: var(--colun-celeste);
+  --series-5: var(--colun-cafe);
+  --series-6: #f7d173;
+  --series-7: #6f8e95;
+  --series-8: #e78e69;
+
+  font-family: var(--font-montserrat), "Montserrat", sans-serif;
+  color: var(--d360-ink);
+}
+
+.colun-root h1,
+.colun-root h2,
+.colun-root h3 {
+  font-family: var(--font-montserrat), "Montserrat", sans-serif;
+}
+
+.colun-pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.colun-pestana {
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d360-ink-2);
+  background: #fff;
+  border: 1px solid var(--d360-border);
+  transition: background 0.15s, color 0.15s;
+}
+.colun-pestana:hover {
+  color: var(--colun-rojo);
+  border-color: var(--colun-rojo);
+}
+.colun-pestana[data-activa="true"] {
+  background: var(--colun-rojo);
+  border-color: var(--colun-rojo);
+  color: #fff;
+}
+
+.colun-titulo-seccion {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--colun-verde);
+}
+
+.colun-pildora {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 8px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--colun-verde-claro);
+  color: #fff;
+}
+.colun-pildora:hover {
+  background: var(--colun-verde);
+}
+
+.colun-campo {
+  border-radius: 999px;
+  border: 1px solid var(--d360-border);
+  background: #fff;
+  padding: 6px 14px;
+  font-size: 13px;
+  color: var(--d360-ink);
+}
+
+.colun-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.colun-tabla th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--d360-muted);
+  border-bottom: 1px solid var(--d360-border);
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+.colun-tabla td {
+  border-bottom: 1px solid rgba(33, 37, 41, 0.06);
+  padding: 8px 10px;
+  vertical-align: top;
+}
+.colun-tabla tbody tr:hover {
+  background: var(--colun-crema);
+}
+.colun-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.colun-cuadrante {
+  border-radius: 16px;
+  padding: 18px;
+  color: #fff;
+  display: block;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.colun-cuadrante:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(33, 37, 41, 0.15);
+}
+.colun-cuadrante[data-activo="true"] {
+  outline: 3px solid #212529;
+  outline-offset: 2px;
+}
