@@ -47,12 +47,14 @@ const email = (arg("email") ?? "vendedor@enovus.demo").toLowerCase();
 
 // ─── 1. Tenant ───────────────────────────────────────────────────────────────
 
+// Azul y tipografía tomados de enovus.com (Elementor: --e-global-color-primary
+// #1E00FF, Montserrat). El naranja de acento es nuestro, por confirmar.
 const MARCA = {
   nombre: "Enovus",
-  colorPrimario: "#123c69",
-  colorAcento: "#ef8a17",
-  colorFondo: "#f5f7fa",
-  colorTexto: "#14213d",
+  colorPrimario: "#1E00FF",
+  colorAcento: "#E8590C",
+  colorFondo: "#F5F5F8",
+  colorTexto: "#141414",
   logoUrl: "",
 };
 let [tenant] = await db.select().from(D.diagTenants).where(eq(D.diagTenants.slug, "enovus"));

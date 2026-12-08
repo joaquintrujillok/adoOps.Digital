@@ -61,6 +61,9 @@
 .dg-btn[disabled] { opacity: .45; cursor: not-allowed; filter: none; }
 .dg-btn-acc { background: var(--m-acc); border-color: var(--m-acc); }
 .dg-btn-sec { background: #fff; color: var(--m-pri); border-color: var(--m-line); }
+/* `.dg a { color: inherit }` gana en especificidad: los enlaces con forma de botón lo reponen. */
+.dg a.dg-btn { color: #fff; }
+.dg a.dg-btn-sec { color: var(--m-pri); }
 .dg-btn-sm { padding: 5px 10px; font-size: 13px; }
 
 .dg-label { display: block; font-weight: 600; margin-bottom: 4px; }
