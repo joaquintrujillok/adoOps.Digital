@@ -50,8 +50,9 @@ export function csvPersonas(ps: Participante[], cfg: ConfigMatriz): string {
     "Brechas productividad",
     "Diseño",
     "Brechas diseño",
+    "Revisión ejercicios",
     "Cuadrante",
-    "Referente interno",
+    "Dispuesto a compartir (P25)",
     "Tarea declarada",
   ];
   const filas = ps.map((p) => [
@@ -71,6 +72,7 @@ export function csvPersonas(ps: Participante[], cfg: ConfigMatriz): string {
     p.brechasProductividad.join(" | "),
     p.bloqueDiseno,
     p.brechasDiseno.join(" | "),
+    p.revision === "preliminar" ? "Preliminar (IA)" : p.revision === "revisada" ? "Revisada" : "Con segunda revisión",
     cuadranteDe(p, cfg),
     p.referenteInterno ? "Sí" : "No",
     p.tareaReal,

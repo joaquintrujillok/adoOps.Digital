@@ -103,3 +103,51 @@ export const colunSalida = pgTable(
   },
   (t) => [uniqueIndex("colun_salida_correo_idx").on(t.correo)],
 );
+
+/**
+ * Revisión humana de los ejercicios 22–24 de la línea base. Una fila por
+ * persona revisada; sin fila = sigue la precorrección IA del insumo. Los
+ * criterios reemplazan a los del insumo y el resto se recalcula al leer
+ * (`recalcular` en `lib/colun/modelo.ts`).
+ */
+export const colunRevision = pgTable("colun_revision", {
+  participanteId: integer("participante_id").primaryKey(),
+  ej22: jsonb("ej22").$type<number[]>().notNull(),
+  ej23: jsonb("ej23").$type<number[]>().notNull(),
+  ej24: jsonb("ej24").$type<number[]>().notNull(),
+  /** revisada · segunda */
+  estado: varchar("estado", { length: 12 }).notNull(),
+  revisor: varchar("revisor", { length: 120 }).notNull(),
+  revisadoEn: timestamp("revisado_en", { withTimezone: true }).defaultNow().notNull(),
+  segundoRevisor: varchar("segundo_revisor", { length: 120 }),
+  segundaEn: timestamp("segunda_en", { withTimezone: true }),
+  nota: text("nota"),
+});
+
+/** Bitácora de cambios a la configuración (umbrales de la matriz, aviso preliminar). */
+export const colunConfigLog = pgTable("colun_config_log", {
+  id: serial("id").primaryKey(),
+  clave: varchar("clave", { length: 60 }).notNull(),
+  anterior: jsonb("anterior"),
+  nuevo: jsonb("nuevo"),
+  por: varchar("por", { length: 120 }).notNull(),
+  en: timestamp("en", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * Clasificación editable de cada tarea declarada (banco de oportunidades). Sin
+ * fila = todo "por validar". Una tarea declarada no es un proyecto validado.
+ */
+export const colunOportunidad = pgTable("colun_oportunidad", {
+  participanteId: integer("participante_id").primaryKey(),
+  proceso: text("proceso"),
+  tipo: varchar("tipo", { length: 60 }),
+  impacto: varchar("impacto", { length: 60 }),
+  datos: varchar("datos", { length: 60 }),
+  factibilidad: varchar("factibilidad", { length: 30 }),
+  riesgo: varchar("riesgo", { length: 30 }),
+  responsable: varchar("responsable", { length: 120 }),
+  estado: varchar("estado", { length: 20 }).notNull().default("idea"),
+  actualizadoPor: varchar("actualizado_por", { length: 120 }).notNull(),
+  actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).defaultNow().notNull(),
+});

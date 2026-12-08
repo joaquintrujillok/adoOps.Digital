@@ -5,8 +5,19 @@ import { notFound } from "next/navigation";
 import { Etiqueta, Logro, Seccion } from "@/components/colun/piezas";
 import { cuadranteDe } from "@/lib/colun/agregados";
 import { participante } from "@/lib/colun/datos";
-import { BLOQUES, CASOS, COMPONENTES, CRITERIOS_EJERCICIO, CUADRANTES, DIMENSIONES, textoOpcion } from "@/lib/colun/modelo";
-import { COLOR_CUADRANTE, COLOR_NIVEL, conFiltros, datosColun, type ParamsColun } from "@/lib/colun/pagina";
+import {
+  BLOQUES,
+  CASOS,
+  COMPONENTES,
+  CRITERIOS_EJERCICIO,
+  CUADRANTES,
+  DIMENSIONES,
+  ESTADOS_REVISION,
+  VALORES_RUBRICA,
+  textoOpcion,
+} from "@/lib/colun/modelo";
+import { COLOR_CUADRANTE, COLOR_NIVEL, COLOR_REVISION, conFiltros, datosColun, type ParamsColun } from "@/lib/colun/pagina";
+import { revisarEjercicios } from "../../acciones";
 
 const FECHA = new Intl.DateTimeFormat("es-CL", { dateStyle: "long", timeStyle: "short", timeZone: "America/Santiago" });
 
@@ -17,10 +28,16 @@ export default async function FichaColun({
   params: Promise<{ id: string }>;
   searchParams: Promise<ParamsColun>;
 }) {
-  const [{ id }, sp, { config }] = await Promise.all([params, searchParams, datosColun()]);
+  const [{ id }, sp, { config, todos }] = await Promise.all([params, searchParams, datosColun()]);
   const ficha = Number.isInteger(Number(id)) ? await participante(Number(id)) : null;
   if (!ficha) notFound();
-  const { p, ejercicios } = ficha;
+  const { p, original, revision, ejercicios } = ficha;
+  const spx = { guardado: sp.guardado, revisada: sp.revisada, error: sp.error };
+  const nombreRevision = ESTADOS_REVISION.find((e) => e.id === p.revision)?.nombre ?? p.revision;
+  // Cola de revisión: la siguiente persona preliminar en el orden del insumo.
+  const cola = todos.filter((x) => x.revision === "preliminar" && x.id !== p.id);
+  const siguiente = cola.find((x) => x.origenId > p.origenId) ?? cola[0];
+  const pendientes = todos.filter((x) => x.revision === "preliminar").length;
   const cuad = cuadranteDe(p, config.matriz);
   const accion = CUADRANTES.find((c) => c.id === cuad)?.accion;
 
@@ -34,6 +51,7 @@ export default async function FichaColun({
     max: COMPONENTES[i + 1].max,
     criterios: CRITERIOS_EJERCICIO[k],
     puntajes: p[k].criterios,
+    ia: original[k].criterios,
     total: p[k].total,
     texto: ejercicios?.[k] ?? null,
   }));
@@ -144,52 +162,87 @@ export default async function FichaColun({
       </Seccion>
 
       <Seccion
-        titulo="Ejercicios de aplicación"
-        bajada={config.preliminar ? "Corrección preliminar asistida por IA con la rúbrica (0, 2, 3 o 5 por criterio), pendiente de auditoría." : undefined}
+        id="revision"
+        titulo="Ejercicios de aplicación · revisión"
+        bajada="0 = ausente o inadecuado · 2 = mencionado de forma vaga · 3 = pertinente pero incompleto · 5 = explícito y aplicable. Una respuesta explícita de desconocimiento vale 0. No premiar extensión, cargo, jerga ni experiencia declarada."
+        acciones={<Etiqueta color={COLOR_REVISION[p.revision]}>{nombreRevision}</Etiqueta>}
       >
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          {ejs.map((e) => (
-            <div key={e.k} className="rounded-xl border border-[var(--d360-border)] p-4">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[13px] font-bold">{e.nombre}</span>
-                <span className="text-[18px] font-bold tabular-nums">
-                  {e.total}
-                  <span className="text-[12px] text-[var(--d360-muted)]"> / {e.max}</span>
-                </span>
-              </div>
-              <ul className="mt-3 space-y-2">
-                {e.criterios.map((cr, i) => (
-                  <li key={cr} className="flex items-start justify-between gap-3 text-[12px]">
-                    <span className="text-[var(--d360-ink-2)]">{cr}</span>
-                    <span className="flex gap-0.5" aria-label={`${e.puntajes[i]} de 5`}>
-                      {[0, 2, 3, 5].map((v) => (
-                        <span
-                          key={v}
-                          className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold"
-                          style={
-                            e.puntajes[i] === v
-                              ? { background: v >= 3 ? "var(--colun-verde)" : v === 2 ? "var(--colun-ambar)" : "var(--colun-rojo)", color: "#fff" }
-                              : { background: "#f1ece6", color: "#a39a91" }
-                          }
-                        >
-                          {v}
-                        </span>
-                      ))}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {e.texto && (
-                <details className="mt-3 text-[12px]">
-                  <summary className="cursor-pointer font-semibold text-[var(--colun-rojo)]">Ver respuesta</summary>
-                  <p className="mt-2 whitespace-pre-wrap rounded-lg bg-[var(--colun-crema)] p-3 leading-relaxed text-[var(--d360-ink-2)]">
-                    {e.texto}
+        {spx.guardado && <p className="mb-3 rounded-lg bg-[var(--colun-verde-suave)] p-3 text-[13px] font-semibold text-[var(--colun-verde)]">Revisión guardada. El puntaje, el nivel y los bloques ya están recalculados.</p>}
+        {spx.revisada && <p className="mb-3 rounded-lg bg-[var(--colun-verde-suave)] p-3 text-[13px] font-semibold text-[var(--colun-verde)]">Revisión guardada. Esta es la siguiente persona pendiente.</p>}
+        {spx.error && <p className="mb-3 rounded-lg bg-[var(--colun-rojo-suave)] p-3 text-[13px] font-semibold text-[var(--colun-rojo-oscuro)]">Marca un puntaje en cada criterio antes de guardar.</p>}
+        <p className="mb-4 text-[12px] text-[var(--d360-ink-2)]">
+          {revision
+            ? <>Revisada por <strong>{revision.revisor}</strong> el {FECHA.format(revision.revisadoEn)}{revision.segundoRevisor && <> · segunda revisión de <strong>{revision.segundoRevisor}</strong> el {FECHA.format(revision.segundaEn!)}</>}. <br />Un borde punteado marca el valor de la precorrección IA cuando difiere del guardado.</>
+            : <>Precargado con la precorrección asistida por IA. Al guardar, estos puntajes reemplazan a los preliminares y se recalculan dimensiones, total, nivel y bloques. Si la guarda otra persona después, queda con segunda revisión.</>}
+        </p>
+        <form action={revisarEjercicios} key={JSON.stringify(revision ?? {})} className="space-y-4">
+          <input type="hidden" name="id" value={p.id} />
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+            {ejs.map((e) => (
+              <div key={e.k} className="rounded-xl border border-[var(--d360-border)] p-4">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[13px] font-bold">{e.nombre}</span>
+                  <span className="text-[18px] font-bold tabular-nums">
+                    {e.total}
+                    <span className="text-[12px] text-[var(--d360-muted)]"> / {e.max}</span>
+                  </span>
+                </div>
+                <details className="mt-3 text-[12px]" open={!!e.texto}>
+                  <summary className="cursor-pointer font-semibold text-[var(--colun-rojo)]">Respuesta</summary>
+                  <p className="mt-2 max-h-[260px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-[var(--colun-crema)] p-3 leading-relaxed text-[var(--d360-ink-2)]">
+                    {e.texto || <span className="text-[var(--d360-muted)]">Sin respuesta.</span>}
                   </p>
                 </details>
-              )}
-            </div>
-          ))}
-        </div>
+                <ul className="mt-3 space-y-3">
+                  {e.criterios.map((cr, i) => (
+                    <li key={cr} className="text-[12px]">
+                      <div className="text-[var(--d360-ink-2)]">
+                        {i + 1}. {cr}
+                      </div>
+                      <span className="mt-1 flex gap-1" role="radiogroup" aria-label={cr}>
+                        {VALORES_RUBRICA.map((v) => (
+                          <label key={v} className="cursor-pointer">
+                            <input
+                              type="radio"
+                              name={`${e.k}_${i}`}
+                              value={v}
+                              defaultChecked={e.puntajes[i] === v}
+                              className="peer sr-only"
+                            />
+                            <span
+                              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f1ece6] text-[12px] font-bold text-[#a39a91] peer-checked:bg-[var(--colun-rojo)] peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--colun-rojo)]"
+                              style={revision && e.ia[i] === v && e.puntajes[i] !== v ? { outline: "2px dashed #c9bfb4", outlineOffset: 1 } : undefined}
+                              title={e.ia[i] === v ? "Valor de la precorrección IA" : undefined}
+                            >
+                              {v}
+                            </span>
+                          </label>
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <label className="block text-[12px]">
+            <span className="text-[var(--d360-ink-2)]">Nota de la revisión (opcional)</span>
+            <textarea name="nota" defaultValue={revision?.nota ?? ""} rows={2} className="colun-campo mt-1 w-full" />
+          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="submit" className="colun-pildora">
+              Guardar revisión
+            </button>
+            {siguiente && (
+              <button type="submit" name="siguiente" value={siguiente.id} className="text-[13px] font-semibold text-[var(--colun-rojo)] hover:underline">
+                Guardar y pasar a la siguiente pendiente →
+              </button>
+            )}
+            <span className="text-[12px] text-[var(--d360-muted)]">
+              {pendientes} de {todos.length} siguen preliminares.
+            </span>
+          </div>
+        </form>
       </Seccion>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

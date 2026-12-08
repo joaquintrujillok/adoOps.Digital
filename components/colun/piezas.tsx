@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 export function Seccion({
+  id,
   titulo,
   n,
   bajada,
@@ -10,6 +11,7 @@ export function Seccion({
   children,
   className = "",
 }: {
+  id?: string;
   titulo: string;
   /** El n del gráfico. Cada gráfico lo muestra: con filtros cambia. */
   n?: number;
@@ -19,7 +21,7 @@ export function Seccion({
   className?: string;
 }) {
   return (
-    <section className={`rounded-2xl border border-[var(--d360-border)] bg-white p-5 ${className}`}>
+    <section id={id} className={`scroll-mt-4 rounded-2xl border border-[var(--d360-border)] bg-white p-5 ${className}`}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="colun-titulo-seccion">{titulo}</h2>
@@ -69,7 +71,7 @@ export function Logro({
   etiqueta,
   valor,
   max,
-  color = "var(--colun-rojo)",
+  color = "var(--colun-celeste)",
   detalle,
 }: {
   etiqueta: string;
@@ -136,7 +138,7 @@ export function Composicion({
 /** Barras horizontales simples: etiqueta, barra y cifra. */
 export function Barras({
   datos,
-  color = "var(--colun-rojo)",
+  color = "var(--colun-celeste)",
   anchoEtiqueta = 260,
 }: {
   datos: { etiqueta: string; valor: number; texto: string; color?: string; nota?: string }[];

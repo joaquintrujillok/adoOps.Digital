@@ -13,6 +13,7 @@ import { COLOR_NIVEL } from "@/lib/colun/pagina";
 import { PREGUNTAS, textoTiempos, type Pregunta, type Respuesta, type Tiempos } from "@/lib/colun/instrumento-salida";
 import { ANCLAJES, CASOS_SALIDA, EJERCICIOS_SALIDA, puntuar } from "@/lib/colun/salida";
 import { salidaPorId } from "@/lib/colun/salida-datos";
+import { participante } from "@/lib/colun/datos";
 import { corregir, sugerir } from "../acciones";
 
 const FECHA = new Intl.DateTimeFormat("es-CL", { dateStyle: "long", timeStyle: "short", timeZone: "America/Santiago" });
@@ -43,6 +44,20 @@ export default async function FichaSalida({
   const f = Number.isInteger(Number(id)) ? await salidaPorId(Number(id)) : null;
   if (!f) notFound();
   const s = puntuar(f.respuestas, f.correccion);
+  const base = f.participanteId !== null ? (await participante(f.participanteId))?.p ?? null : null;
+  const filasComparacion = base
+    ? [
+        { etiqueta: "Puntaje total", max: 100, antes: base.total, despues: s.total },
+        ...DIMENSIONES.map((d) => ({ etiqueta: d.nombre, max: d.max, antes: base.dimensiones[d.id], despues: s.dimensiones[d.id] })),
+        { etiqueta: "Casos situacionales", max: 50, antes: base.casosTotal, despues: s.casosTotal },
+        ...EJERCICIOS_SALIDA.map((e) => ({
+          etiqueta: `${e.nombre} (inicial: ej. ${e.inicial.slice(2)})`,
+          max: e.max,
+          antes: base[e.inicial].total,
+          despues: s.ejercicios[e.id],
+        })),
+      ]
+    : [];
   const r = f.respuestas;
   const sug = f.sugerencia;
 
@@ -93,6 +108,43 @@ export default async function FichaSalida({
           </div>
         </div>
       </section>
+
+      {base && (
+        <Seccion
+          titulo="Antes y después"
+          bajada={`Línea base del ${FECHA.format(new Date(base.respondidoEn))} (${base.nivel}${base.revision === "preliminar" ? ", ejercicios con corrección preliminar" : ", ejercicios revisados"}) frente a esta salida. Sin grupo de comparación: el cambio no prueba causa.`}
+        >
+          <div className="overflow-x-auto">
+            <table className="colun-tabla">
+              <thead>
+                <tr>
+                  <th>Componente</th>
+                  <th className="colun-num">Inicial</th>
+                  <th className="colun-num">Salida</th>
+                  <th className="colun-num">Diferencia</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filasComparacion.map((x) => (
+                  <tr key={x.etiqueta}>
+                    <td>{x.etiqueta}</td>
+                    <td className="colun-num">
+                      {x.antes} <span className="text-[11px] text-[var(--d360-muted)]">/ {x.max}</span>
+                    </td>
+                    <td className="colun-num font-semibold">{x.despues ?? <span className="font-normal text-[var(--d360-muted)]">pendiente</span>}</td>
+                    <td
+                      className="colun-num font-bold"
+                      style={x.despues !== null && x.despues !== x.antes ? { color: x.despues > x.antes ? "var(--colun-verde)" : "var(--colun-rojo)" } : undefined}
+                    >
+                      {x.despues === null ? "—" : x.despues === x.antes ? "±0" : `${x.despues > x.antes ? "+" : "−"}${Math.abs(x.despues - x.antes)}`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Seccion>
+      )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Seccion titulo={`Casos situacionales · ${s.casosTotal} de 50`}>

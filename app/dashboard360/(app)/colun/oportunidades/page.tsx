@@ -1,63 +1,143 @@
-// Colún · Banco de oportunidades: las tareas que cada persona quiere mejorar
-// (pregunta 26). Es el insumo para la cartera de iniciativas.
+// Colún · Portafolio de oportunidades: las tareas que cada persona quiere
+// mejorar (pregunta 26), con una clasificación editable. Todo parte "por
+// validar": una tarea declarada no es un proyecto.
 
 import Link from "next/link";
 import { Etiqueta, Seccion, SinResultados } from "@/components/colun/piezas";
 import { oportunidades } from "@/lib/colun/agregados";
-import { CUADRANTES } from "@/lib/colun/modelo";
+import { clasificaciones } from "@/lib/colun/datos";
+import { CAMPOS_OPORTUNIDAD, CUADRANTES, POR_VALIDAR, SIN_CLASIFICACION, type Clasificacion } from "@/lib/colun/modelo";
 import { cargar, COLOR_CUADRANTE, conFiltros, type ParamsColun } from "@/lib/colun/pagina";
+import { clasificarOportunidad } from "../acciones";
+
+const FECHA = new Intl.DateTimeFormat("es-CL", { dateStyle: "short", timeZone: "America/Santiago" });
+const ESTADOS = [POR_VALIDAR, ...CAMPOS_OPORTUNIDAD.find((c) => c.id === "estado")!.opciones];
+
+function Ficha({ c }: { c: Clasificacion }) {
+  const chips = CAMPOS_OPORTUNIDAD.filter((k) => k.id !== "estado").map((k) => [k.nombre, c[k.id]] as const);
+  return (
+    <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1 text-[12px] sm:grid-cols-2">
+      {[["Proceso", c.proceso] as const, ...chips, ["Responsable", c.responsable] as const].map(([k, v]) => (
+        <div key={k} className="flex gap-1.5">
+          <dt className="text-[var(--d360-muted)]">{k}:</dt>
+          <dd className={v ? "font-semibold" : "italic text-[var(--d360-muted)]"}>{v ?? "por validar"}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export default async function OportunidadesColun({ searchParams }: { searchParams: Promise<ParamsColun> }) {
-  const { ps, sp, config, uno } = await cargar(searchParams);
+  const [{ ps, sp, config, uno }, clas] = await Promise.all([cargar(searchParams), clasificaciones()]);
   if (ps.length === 0) return <SinResultados />;
-  const todas = oportunidades(ps, config.matriz);
-  const c = CUADRANTES.find((x) => x.id === uno("c"))?.id;
-  const lista = c ? todas.filter((o) => o.cuadrante === c) : todas;
+  const todas = oportunidades(ps, config.matriz).map((o) => ({ ...o, c: clas.get(o.p.id) ?? SIN_CLASIFICACION }));
+  const cuad = CUADRANTES.find((x) => x.id === uno("c"))?.id;
+  const estado = ESTADOS.includes(uno("estado")) ? uno("estado") : "";
+  const estadoDe = (c: Clasificacion) => c.estado ?? POR_VALIDAR;
+  const lista = todas.filter((o) => (!cuad || o.cuadrante === cuad) && (!estado || estadoDe(o.c) === estado));
+  const conP11 = ps.filter((p) => config.matriz.oportunidad.includes(p.infoTarea)).length;
+  const validadas = todas.filter((o) => o.c.estado && o.c.estado !== "Idea").length;
+  const enlace = (extra: Record<string, string | undefined>) =>
+    conFiltros("/dashboard360/colun/oportunidades", sp, { c: cuad, estado: estado || undefined, ...extra });
 
   return (
-    <Seccion
-      titulo="Banco de oportunidades"
-      n={lista.length}
-      bajada={`Tareas reales declaradas en la pregunta 26 (opcional): ${todas.length} de ${ps.length} personas escribieron una. Se filtran por gerencia arriba y por cuadrante acá.`}
-    >
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Link href={conFiltros("/dashboard360/colun/oportunidades", sp)} className="colun-pestana" data-activa={!c}>
-          Todas ({todas.length})
-        </Link>
-        {CUADRANTES.map((q) => {
-          const n = todas.filter((o) => o.cuadrante === q.id).length;
-          return (
-            <Link
-              key={q.id}
-              href={conFiltros("/dashboard360/colun/oportunidades", sp, { c: q.id })}
-              className="colun-pestana"
-              data-activa={c === q.id}
-            >
-              {q.id} ({n})
+    <div className="space-y-6">
+      <div className="rounded-2xl border-2 border-dashed border-[var(--colun-ambar)] bg-[#fdf7ec] p-4 text-[13px] leading-relaxed">
+        <strong>Tres cifras distintas, que no se deben confundir.</strong> <strong>{todas.length}</strong> personas escribieron una
+        tarea concreta (P26, opcional). <strong>{conP11}</strong> dicen tener una tarea con información disponible (P11{" "}
+        {config.matriz.oportunidad.join(", ")}). <strong>{validadas}</strong> {validadas === 1 ? "tarea está" : "tareas están"} en validación, piloto o implementación.
+        Una tarea declarada <strong>no es un proyecto validado</strong>: la clasificación de abajo parte «por validar» y la
+        completa el equipo.
+      </div>
+
+      <Seccion
+        titulo="Portafolio de oportunidades"
+        n={lista.length}
+        bajada="Filtra por cuadrante de la estrategia de continuidad y por estado. Cada tarea se clasifica con «Clasificar»; queda registrado quién lo hizo."
+      >
+        <div className="mb-3 flex flex-wrap gap-2">
+          <Link href={enlace({ c: undefined })} className="colun-pestana" data-activa={!cuad}>
+            Todos los cuadrantes ({todas.length})
+          </Link>
+          {CUADRANTES.map((q) => (
+            <Link key={q.id} href={enlace({ c: q.id })} className="colun-pestana" data-activa={cuad === q.id}>
+              {q.id} ({todas.filter((o) => o.cuadrante === q.id).length})
             </Link>
-          );
-        })}
-      </div>
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {lista.map(({ p, cuadrante }) => (
-          <article key={p.id} className="rounded-xl border border-[var(--d360-border)] p-4">
-            <p className="whitespace-pre-wrap text-[14px] leading-relaxed">{p.tareaReal?.trim()}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-[var(--d360-ink-2)]">
-              <span className="font-semibold">{p.gerencia}</span>
-              <span>·</span>
-              <Link
-                href={conFiltros(`/dashboard360/colun/personas/${p.id}`, sp)}
-                className="hover:text-[var(--colun-rojo)] hover:underline"
-              >
-                {p.correo}
-              </Link>
-              <span>· {p.total} pts</span>
-              <Etiqueta color={COLOR_CUADRANTE[cuadrante]}>{cuadrante}</Etiqueta>
-            </div>
-          </article>
-        ))}
-      </div>
-      {lista.length === 0 && <p className="text-[13px] text-[var(--d360-muted)]">No hay tareas declaradas en este grupo.</p>}
-    </Seccion>
+          ))}
+        </div>
+        <div className="mb-4 flex flex-wrap gap-2">
+          <Link href={enlace({ estado: undefined })} className="colun-pestana" data-activa={!estado}>
+            Todos los estados
+          </Link>
+          {ESTADOS.map((e) => (
+            <Link key={e} href={enlace({ estado: e })} className="colun-pestana" data-activa={estado === e}>
+              {e} ({todas.filter((o) => estadoDe(o.c) === e).length})
+            </Link>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {lista.map(({ p, cuadrante, c }) => (
+            <article key={p.id} className="rounded-xl border border-[var(--d360-border)] p-4">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <Etiqueta color={c.estado ? "var(--colun-verde)" : "var(--colun-ambar)"}>{estadoDe(c)}</Etiqueta>
+                <Etiqueta color={COLOR_CUADRANTE[cuadrante]}>{cuadrante}</Etiqueta>
+              </div>
+              <p className="whitespace-pre-wrap text-[14px] leading-relaxed">{p.tareaReal?.trim()}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-[var(--d360-ink-2)]">
+                <span className="font-semibold">{p.gerencia}</span>
+                <span>·</span>
+                <Link href={conFiltros(`/dashboard360/colun/personas/${p.id}`, sp)} className="hover:text-[var(--colun-rojo)] hover:underline">
+                  {p.correo}
+                </Link>
+                <span>· {p.total} pts</span>
+              </div>
+              <Ficha c={c} />
+              <details className="mt-3 border-t border-[var(--d360-border)] pt-3">
+                <summary className="cursor-pointer text-[12px] font-semibold text-[var(--colun-rojo)]">
+                  Clasificar
+                  {c.actualizadoPor && (
+                    <span className="font-normal text-[var(--d360-muted)]">
+                      {" "}
+                      · última edición de {c.actualizadoPor}, {FECHA.format(new Date(c.actualizadoEn!))}
+                    </span>
+                  )}
+                </summary>
+                <form action={clasificarOportunidad} className="mt-3 grid grid-cols-1 gap-2 text-[12px] sm:grid-cols-2">
+                  <input type="hidden" name="id" value={p.id} />
+                  <label className="flex flex-col gap-1 sm:col-span-2">
+                    <span className="text-[var(--d360-ink-2)]">Proceso</span>
+                    <input name="proceso" defaultValue={c.proceso ?? ""} placeholder="Por validar" className="colun-campo" maxLength={300} />
+                  </label>
+                  {CAMPOS_OPORTUNIDAD.map((k) => (
+                    <label key={k.id} className="flex flex-col gap-1">
+                      <span className="text-[var(--d360-ink-2)]">{k.nombre}</span>
+                      <select name={k.id} defaultValue={c[k.id] ?? ""} className="colun-campo">
+                        <option value="">Por validar</option>
+                        {k.opciones.map((o) => (
+                          <option key={o} value={o}>
+                            {o}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[var(--d360-ink-2)]">Responsable</span>
+                    <input name="responsable" defaultValue={c.responsable ?? ""} placeholder="Por validar" className="colun-campo" maxLength={120} />
+                  </label>
+                  <div className="flex items-end sm:col-span-2">
+                    <button type="submit" className="colun-pildora">
+                      Guardar clasificación
+                    </button>
+                  </div>
+                </form>
+              </details>
+            </article>
+          ))}
+        </div>
+        {lista.length === 0 && <p className="text-[13px] text-[var(--d360-muted)]">No hay tareas con estos filtros.</p>}
+      </Seccion>
+    </div>
   );
 }

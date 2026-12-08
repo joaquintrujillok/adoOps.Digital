@@ -23,8 +23,29 @@ import {
 export interface Filtros {
   gerencia?: string;
   nivel?: string;
-  /** Excluye a quienes respondieron desde el 11-nov (línea base posiblemente no limpia). */
+  /** Equivale a corte "11nov". Se mantiene por compatibilidad con enlaces viejos. */
   sinTardios?: boolean;
+  /**
+   * Corte de fecha de respuesta. "4nov": solo antes del inicio de las clases
+   * (117). "11nov": solo antes del 11-nov (184), cuando ya podía haber clases.
+   */
+  corte?: Corte;
+  /** Estado de la revisión de ejercicios (solo la tabla de personas lo usa). */
+  revision?: string;
+}
+
+export type Corte = "4nov" | "11nov";
+export const CORTES: { id: Corte; nombre: string; nota: string }[] = [
+  { id: "4nov", nombre: "Antes del 4-nov", nota: "Solo respuestas previas al inicio de las clases." },
+  { id: "11nov", nombre: "Antes del 11-nov", nota: "Excluye a quienes respondieron desde el 11-nov." },
+];
+const INICIO_CLASES = Date.parse("2026-11-04T00:00:00-03:00");
+
+function dentroDelCorte(p: Participante, f: Filtros): boolean {
+  const corte = f.corte ?? (f.sinTardios ? "11nov" : undefined);
+  if (corte === "11nov") return !p.tardio;
+  if (corte === "4nov") return Date.parse(p.respondidoEn) < INICIO_CLASES;
+  return true;
 }
 
 export function filtrar(ps: Participante[], f: Filtros): Participante[] {
@@ -32,7 +53,8 @@ export function filtrar(ps: Participante[], f: Filtros): Participante[] {
     (p) =>
       (!f.gerencia || p.gerencia === f.gerencia) &&
       (!f.nivel || p.nivel === f.nivel) &&
-      (!f.sinTardios || !p.tardio),
+      dentroDelCorte(p, f) &&
+      (!f.revision || p.revision === f.revision),
   );
 }
 
@@ -193,3 +215,31 @@ export function oportunidades(ps: Participante[], cfg: ConfigMatriz) {
 export function gerencias(ps: Participante[]): { gerencia: string; n: number }[] {
   return porGerencia(ps).map((g) => ({ gerencia: g.gerencia, n: g.n }));
 }
+
+/**
+ * Los cinco hallazgos del resumen ejecutivo, recalculados con los filtros.
+ * Cada uno trae su cifra, su n y el texto que lo afirma.
+ */
+export function hallazgos(ps: Participante[], cfg: ConfigMatriz) {
+  const r = resumen(ps);
+  const casosPct = pct(r.casosVsEjercicios.casos, 50);
+  const ejPct = pct(r.casosVsEjercicios.ejercicios, 50);
+  const intereses = distribucion(ps, "intereses").sort((a, b) => b.n - a.n);
+  const activar = ps.filter((p) => cuadranteDe(p, cfg) === "Activar proyecto").length;
+  const dispuestos = ps.filter((p) => p.referenteInterno).length;
+  const potenciales = ps.filter((p) => p.referenteInterno && p.total >= 60).length;
+  return {
+    casosPct,
+    ejPct,
+    brecha: casosPct - ejPct,
+    aplicadoOMas: r.aplicadoOMas,
+    aplicadoPct: pct(r.aplicadoOMas, r.n),
+    prioridades: intereses.slice(0, 2),
+    activar,
+    activarPct: pct(activar, r.n),
+    dispuestos,
+    potenciales,
+    n: r.n,
+  };
+}
+
