@@ -8,19 +8,27 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 const BASE = "/dashboard360/colun";
 
+// Orden pedido por Nelson (V2): del hallazgo a la acción, y al final el impacto.
 const PESTANAS = [
-  { href: BASE, etiqueta: "Resumen" },
-  { href: `${BASE}/gerencias`, etiqueta: "Gerencias" },
-  { href: `${BASE}/bloques`, etiqueta: "Preparación por bloque" },
+  { href: BASE, etiqueta: "Resumen ejecutivo" },
+  { href: `${BASE}/bloques`, etiqueta: "Competencias y brechas" },
   { href: `${BASE}/adopcion`, etiqueta: "Adopción" },
-  { href: `${BASE}/matriz`, etiqueta: "Matriz de continuidad" },
+  { href: `${BASE}/gerencias`, etiqueta: "Gerencias" },
+  { href: `${BASE}/talento`, etiqueta: "Talento interno" },
+  { href: `${BASE}/oportunidades`, etiqueta: "Portafolio de oportunidades" },
+  { href: `${BASE}/matriz`, etiqueta: "Estrategia de continuidad" },
+  { href: `${BASE}/contraste`, etiqueta: "Evaluación e impacto", tambien: [`${BASE}/salida`] },
   { href: `${BASE}/personas`, etiqueta: "Personas" },
-  { href: `${BASE}/oportunidades`, etiqueta: "Banco de oportunidades" },
-  { href: `${BASE}/salida`, etiqueta: "Evaluación de salida" },
+];
+
+// Dentro de "Evaluación e impacto": el contraste y la corrección de la salida.
+const SUBPESTANAS = [
+  { href: `${BASE}/contraste`, etiqueta: "Contraste inicial ↔ salida" },
+  { href: `${BASE}/salida`, etiqueta: "Evaluación de salida · respuestas y corrección" },
 ];
 
 const NIVELES = ["Inicial", "En desarrollo", "Aplicado", "Consolidado"];
-const GLOBALES = ["gerencia", "nivel", "tardios"];
+const GLOBALES = ["gerencia", "nivel", "corte", "tardios"];
 
 export default function Navegacion({ gerencias }: { gerencias: { gerencia: string; n: number }[] }) {
   const ruta = usePathname();
@@ -51,8 +59,20 @@ export default function Navegacion({ gerencias }: { gerencias: { gerencia: strin
     router.push(s ? `${ruta}?${s}` : ruta);
   };
 
-  const activa = (href: string) =>
-    href === BASE ? ruta === BASE : ruta === href || ruta.startsWith(`${href}/`);
+  // "tardios=no" es el nombre viejo del corte al 11-nov: se reemplaza por "corte".
+  const fijarCorte = (v: string) => {
+    const q = new URLSearchParams(params.toString());
+    q.delete("tardios");
+    if (v) q.set("corte", v);
+    else q.delete("corte");
+    q.delete("c");
+    const s = q.toString();
+    router.push(s ? `${ruta}?${s}` : ruta);
+  };
+
+  const activa = (href: string, tambien: string[] = []) =>
+    href === BASE ? ruta === BASE : [href, ...tambien].some((h) => ruta === h || ruta.startsWith(`${h}/`));
+  const enEvaluacion = SUBPESTANAS.some((p) => activa(p.href));
 
   const hayFiltro = GLOBALES.some((k) => params.get(k));
   // La evaluación de salida no se filtra por la línea base: sin barra de filtros.
@@ -62,11 +82,29 @@ export default function Navegacion({ gerencias }: { gerencias: { gerencia: strin
     <div className="space-y-4">
       <nav className="colun-pestanas" aria-label="Vistas del tablero">
         {PESTANAS.map((p) => (
-          <Link key={p.href} href={enlace(p.href)} className="colun-pestana" data-activa={activa(p.href)}>
+          <Link key={p.href} href={enlace(p.href)} className="colun-pestana" data-activa={activa(p.href, p.tambien)}>
             {p.etiqueta}
           </Link>
         ))}
       </nav>
+      {enEvaluacion && (
+        <nav className="flex flex-wrap gap-2" aria-label="Evaluación e impacto">
+          {SUBPESTANAS.map((p) => (
+            <Link
+              key={p.href}
+              href={p.href === `${BASE}/salida` ? p.href : enlace(p.href)}
+              className="rounded-full border px-3 py-1 text-[12px] font-semibold"
+              style={
+                activa(p.href)
+                  ? { background: "var(--colun-cafe)", borderColor: "var(--colun-cafe)", color: "#fff" }
+                  : { background: "#fff", borderColor: "var(--d360-border)", color: "var(--d360-ink-2)" }
+              }
+            >
+              {p.etiqueta}
+            </Link>
+          ))}
+        </nav>
+      )}
       {conFiltros && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--d360-border)] bg-white px-4 py-3">
           <span className="colun-titulo-seccion">Filtros</span>
@@ -101,16 +139,19 @@ export default function Navegacion({ gerencias }: { gerencias: { gerencia: strin
             </select>
           </label>
           <label
-            className="flex cursor-pointer items-center gap-2 text-[13px]"
-            title="37 personas respondieron desde el 11 de noviembre, cuando ya podían haber tenido clases."
+            className="flex items-center gap-2 text-[13px]"
+            title="Las clases empezaron el 4-nov: quien respondió después pudo haber tenido clases antes de su línea base."
           >
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-[var(--colun-rojo)]"
-              checked={params.get("tardios") === "no"}
-              onChange={(e) => fijar("tardios", e.target.checked ? "no" : "")}
-            />
-            <span className="text-[var(--d360-ink-2)]">Excluir respuestas desde el 11-nov</span>
+            <span className="text-[var(--d360-ink-2)]">Fecha de respuesta</span>
+            <select
+              className="colun-campo"
+              value={params.get("corte") || (params.get("tardios") === "no" ? "11nov" : "")}
+              onChange={(e) => fijarCorte(e.target.value)}
+            >
+              <option value="">Todas (221)</option>
+              <option value="4nov">Antes del 4-nov (117)</option>
+              <option value="11nov">Antes del 11-nov (184)</option>
+            </select>
           </label>
           {hayFiltro && (
             <button

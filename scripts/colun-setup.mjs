@@ -64,6 +64,45 @@ await sql`
   )`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS colun_salida_correo_idx ON colun_salida (correo)`;
 
+await sql`
+  CREATE TABLE IF NOT EXISTS colun_revision (
+    participante_id INTEGER PRIMARY KEY,
+    ej22 JSONB NOT NULL,
+    ej23 JSONB NOT NULL,
+    ej24 JSONB NOT NULL,
+    estado VARCHAR(12) NOT NULL,
+    revisor VARCHAR(120) NOT NULL,
+    revisado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+    segundo_revisor VARCHAR(120),
+    segunda_en TIMESTAMPTZ,
+    nota TEXT
+  )`;
+
+await sql`
+  CREATE TABLE IF NOT EXISTS colun_config_log (
+    id SERIAL PRIMARY KEY,
+    clave VARCHAR(60) NOT NULL,
+    anterior JSONB,
+    nuevo JSONB,
+    por VARCHAR(120) NOT NULL,
+    en TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`;
+
+await sql`
+  CREATE TABLE IF NOT EXISTS colun_oportunidad (
+    participante_id INTEGER PRIMARY KEY,
+    proceso TEXT,
+    tipo VARCHAR(60),
+    impacto VARCHAR(60),
+    datos VARCHAR(60),
+    factibilidad VARCHAR(30),
+    riesgo VARCHAR(30),
+    responsable VARCHAR(120),
+    estado VARCHAR(20) NOT NULL DEFAULT 'idea',
+    actualizado_por VARCHAR(120) NOT NULL,
+    actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`;
+
 // Valores iniciales. ON CONFLICT DO NOTHING: volver a correr el setup no pisa lo
 // que el equipo haya ajustado desde el tablero.
 await sql`
@@ -76,4 +115,4 @@ await sql`
 
 const [{ n }] = await sql`SELECT count(*)::int AS n FROM colun_participantes`;
 const [{ s }] = await sql`SELECT count(*)::int AS s FROM colun_salida`;
-console.log(`colun_participantes, colun_config y colun_salida listas. Participantes: ${n}. Respuestas de salida: ${s}.`);
+console.log(`Tablas de Colún listas (participantes, config, salida, revision, config_log, oportunidad). Participantes: ${n}. Respuestas de salida: ${s}.`);

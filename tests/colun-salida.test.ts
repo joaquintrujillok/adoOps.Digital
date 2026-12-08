@@ -118,3 +118,87 @@ test("corrección inválida (valores fuera de 0/2/3/5) cuenta como pendiente", (
   assert.deepEqual(s.pendientes, ["ej13"]);
   assert.equal(s.total, null);
 });
+
+// ── Contraste (Parte 3) con cinco salidas ficticias ─────────────────────────
+
+import { adopcion, competencias, emparejar, filtrarPares, impactoTiempo, matrizActualizada, mejoras, transferencia, utilidad } from "../lib/colun/contraste";
+import { desdeInsumo, MATRIZ_POR_DEFECTO, type Participante } from "../lib/colun/modelo";
+import type { FilaSalida } from "../lib/colun/salida-datos";
+
+function base(id: number, total: number, gerencia: string): Participante {
+  const ej = (c: number[]) => ({ criterios: c, total: c.reduce((a, b) => a + b, 0) });
+  return desdeInsumo(
+    { id, origenId: id, correo: `p${id}@x.cl`, respondidoEn: "2026-11-03T12:00:00Z", tardio: false },
+    {
+      gerencia, frecuencia: "B", autonomia: "B", acceso_gemini: "A", info_tarea: "E", usos: ["A"], barreras: ["F"],
+      casos: {}, casos_total: 30, ej22: ej([2, 2, 2, 2]), ej23: ej([2, 2, 2, 2]), ej24: ej([2, 2]),
+      dimensiones: { instrucciones_validacion: 10, procesos_soluciones: 10, seguridad_criterio: 5, asistentes: 5 },
+      total, nivel: total >= 60 ? "Aplicado" : "En desarrollo",
+    },
+  );
+}
+const todasBien: Respuestas = { p3: "B", p4: "D", p5: "C", p6: "A", p7: "D", p8: "B", p9: "C", p10: "A", p11: "D", p12: "B" };
+const corrTope: Correcciones = {
+  ej13: { criterios: [5, 5, 5, 5], por: "t", en: "" },
+  ej14: { criterios: [5, 5, 5, 5], por: "t", en: "" },
+  ej15: { criterios: [5, 5], por: "t", en: "" },
+};
+function salida(id: number, pid: number | null, extra: Respuestas, corr: Correcciones | null): FilaSalida {
+  return {
+    id, correo: `s${id}@x.cl`, participanteId: pid, estado: "completa", correccion: corr, sugerencia: null,
+    respuestas: { ...todasBien, p2: "A", p16: "E", p17: ["A", "C"], p18: "D", p19: ["H"], p20: "A", p22: "E", p27: "5", ...extra },
+    iniciadoEn: "", actualizadoEn: "", completadoEn: "",
+  };
+}
+
+test("contraste: n, competencias solo con corrección completa, adopción en pp y matriz", () => {
+  const todos = [base(1, 50, "Comercial"), base(2, 70, "Comercial"), base(3, 40, "Técnica"), base(4, 55, "Técnica")];
+  const filas = [
+    salida(1, 1, {}, corrTope),
+    salida(2, 2, { p22: "A", p27: "3" }, corrTope),
+    salida(3, 3, { p2: "B", p24: { antes: 60, despues: 20, frecuencia: 10, tipo: "registrado", comentario: "" } }, null),
+    salida(4, 4, { p24: { antes: 30, despues: 20, frecuencia: null, tipo: "estimado", comentario: "" }, p25: { calidad: "mejoro_mucho", errores: "no_observado" } }, corrTope),
+    salida(5, null, { p2: "D" }, null),
+  ];
+  const pares = emparejar(todos, filas);
+  assert.equal(pares.length, 5);
+  assert.equal(pares.filter((x) => !x.p).length, 1, "una sin pareja");
+
+  const c = competencias(pares);
+  assert.equal(c.n, 3, "solo pares con corrección completa");
+  assert.equal(c.final, 100);
+  assert.equal(Math.round(c.inicial * 10) / 10, 58.3);
+  assert.equal(c.suben, 3);
+
+  const frec = adopcion(pares).find((a) => a.titulo === "Frecuencia de uso")!;
+  assert.equal(frec.n, 4);
+  assert.equal(frec.filas.find((f) => f.letra === "B")!.inicial, 100);
+  assert.equal(frec.filas.find((f) => f.letra === "E")!.final, 100);
+
+  const t = transferencia(pares);
+  assert.equal(t.n, 5);
+  assert.equal(t.aplicada, 80, "4 de 5 en D/E/F");
+
+  const it = impactoTiempo(pares);
+  assert.deepEqual(it.tipos.map((x) => [x.tipo, x.n, x.medianaPorEjecucion]), [["registrado", 1, 40], ["estimado", 1, 10]]);
+  assert.equal(it.tipos[0].medianaHorasMes, 40 * 10 / 60);
+  assert.equal(it.tipos[1].medianaHorasMes, null, "sin frecuencia no hay horas al mes");
+
+  const m = mejoras(pares);
+  assert.equal(m[0].pct, 100);
+  assert.equal(m[1].n, 0, "no observado no cuenta");
+  assert.equal(utilidad(pares).pct45, 80);
+
+  // Gerencia Técnica: solo pares 3 y 4; la sin pareja queda fuera.
+  const tec = filtrarPares(pares, todos.filter((p) => p.gerencia === "Técnica"), true, { gerencia: "Técnica" });
+  assert.deepEqual(tec.map((x) => x.f.id), [3, 4]);
+  assert.deepEqual(filtrarPares(pares, todos, false, { bloque: "B" }).map((x) => x.f.id), [3]);
+
+  // Matriz: persona 2 (70, P11 E → Movilizar) cierra con 100 y P22 A → sigue Movilizar.
+  const mat = matrizActualizada(pares, MATRIZ_POR_DEFECTO);
+  assert.deepEqual(mat.map((x) => [x.par.f.id, x.antes, x.despues]), [
+    [1, "Alfabetizar", "Activar proyecto"],
+    [2, "Movilizar talento", "Movilizar talento"],
+    [4, "Alfabetizar", "Activar proyecto"],
+  ]);
+});

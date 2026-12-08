@@ -5,6 +5,7 @@
 // formación de Colún. Los datos son nominales; nada de esto se prerenderiza.
 
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Montserrat } from "next/font/google";
 import Navegacion from "@/components/colun/Navegacion";
@@ -24,7 +25,9 @@ const montserrat = Montserrat({
 });
 
 export default async function LayoutColun({ children }: { children: React.ReactNode }) {
-  const { todos, config } = await datosColun();
+  const { todos, config, editor } = await datosColun();
+  const revisadas = todos.filter((p) => p.revision !== "preliminar").length;
+  const segunda = todos.filter((p) => p.revision === "segunda").length;
 
   return (
     <div className={`colun-root ${montserrat.variable} -mx-5 -my-7 min-h-full rounded-none px-5 py-7 lg:-mx-8 lg:px-8`}>
@@ -45,14 +48,18 @@ export default async function LayoutColun({ children }: { children: React.ReactN
           <span className="rounded-full bg-white px-3 py-1.5 font-semibold text-[var(--d360-ink-2)] shadow-sm">
             {todos.length} respuestas · 3 nov – 1 dic
           </span>
-          {config.preliminar && (
-            <span
-              className="rounded-full bg-[var(--colun-rojo-suave)] px-3 py-1.5 font-semibold text-[var(--colun-rojo-oscuro)]"
-              title="Los ejercicios 22 a 24 tienen una precorrección asistida por IA con la rúbrica del instrumento, pendiente de auditoría de una muestra."
-            >
-              Ejercicios: corrección preliminar
-            </span>
-          )}
+          <Link
+            href="/dashboard360/colun/personas?revision=preliminar"
+            className="rounded-full px-3 py-1.5 font-semibold hover:underline"
+            style={
+              revisadas < todos.length
+                ? { background: "#fbf0dc", color: "#7a5208" }
+                : { background: "var(--colun-verde-suave)", color: "var(--colun-verde)" }
+            }
+            title="Ejercicios 22 a 24: precorrección asistida por IA; el equipo evaluador revisa persona por persona."
+          >
+            Ejercicios: {revisadas} de {todos.length} revisadas{segunda ? ` · ${segunda} con segunda revisión` : ""}
+          </Link>
         </div>
       </header>
 
@@ -93,12 +100,18 @@ export default async function LayoutColun({ children }: { children: React.ReactN
             certificación laboral, y la recomendación por bloque orienta la formación: no es una certificación.
           </li>
           <li>
-            37 personas respondieron desde el 11 de noviembre; las otras 184, entre el 3 y el 10. Si ya habían tenido
-            clases, su línea base no es limpia: el filtro «Excluir respuestas desde el 11-nov» las deja fuera.
+            Las clases empezaron el 4 de noviembre. 117 personas respondieron antes (el 3-nov); 67 entre el 4 y el 10, y 37
+            desde el 11. Quien respondió después del inicio pudo haber tenido clases: el filtro «Fecha de respuesta» permite
+            quedarse solo con las respuestas antes del 4-nov o antes del 11-nov.
+          </li>
+          <li>
+            Ejercicios 22 a 24: cada persona aparece como <strong>preliminar</strong> (precorrección IA),{" "}
+            <strong>revisada</strong> o <strong>con segunda revisión</strong>. Al revisar, sus puntajes reemplazan a los
+            preliminares y se recalculan total, nivel y bloques. Hoy: {revisadas} de {todos.length} revisadas.
           </li>
           <li>Cada gráfico indica su n. Con filtros activos, todas las cifras se recalculan sobre el grupo filtrado.</li>
         </ul>
-        <form action={fijarPreliminar} className="mt-4 flex items-center gap-3 border-t border-[var(--d360-border)] pt-4">
+        {editor && <form action={fijarPreliminar} className="mt-4 flex items-center gap-3 border-t border-[var(--d360-border)] pt-4">
           <input type="hidden" name="preliminar" value={config.preliminar ? "no" : "si"} />
           <span className="text-[12px]">
             Estado de la corrección 22–24: <strong>{config.preliminar ? "preliminar" : "auditada"}</strong>
@@ -106,7 +119,7 @@ export default async function LayoutColun({ children }: { children: React.ReactN
           <button type="submit" className="text-[12px] font-semibold text-[var(--colun-rojo)] hover:underline">
             {config.preliminar ? "Marcar como auditada" : "Volver a marcar como preliminar"}
           </button>
-        </form>
+        </form>}
       </details>
     </div>
   );

@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { neon } from "@neondatabase/serverless";
-import { desdeInsumo, MATRIZ_POR_DEFECTO, type Participante } from "../lib/colun/modelo";
+import { desdeInsumo, MATRIZ_POR_DEFECTO, recalcular, type Participante } from "../lib/colun/modelo";
 import {
   bloques,
   filtrar,
@@ -97,6 +97,19 @@ test("cifras de control contra el insumo JSON", { skip: !carpeta || !existsSync(
     );
   });
   comprobar(ps);
+
+  // La revisión humana recalcula con las reglas del instrumento: con los mismos
+  // criterios del insumo tiene que dar el insumo exacto, persona por persona.
+  for (const p of ps) {
+    const r = recalcular(p, { ej22: p.ej22.criterios, ej23: p.ej23.criterios, ej24: p.ej24.criterios });
+    for (const k of ["ej22", "ej23", "ej24", "dimensiones", "total", "nivel", "bloqueProductividad", "brechasProductividad", "bloqueDiseno", "brechasDiseno"] as const)
+      assert.deepEqual(r[k], p[k], `recalcular ${k} · id ${p.id}`);
+  }
+
+  // Cortes de fecha: antes del inicio de clases (4-nov) y antes del 11-nov.
+  const fechaDe = (d: Record<string, unknown>) => String(d.fecha).slice(0, 10);
+  assert.equal(insumo.participantes.filter((d) => fechaDe(d) < "2026/11/04").length, 117, "antes del 4-nov");
+  assert.equal(insumo.participantes.filter((d) => fechaDe(d) < "2026/11/11").length, 184, "antes del 11-nov");
 });
 
 function databaseUrl(): string | null {

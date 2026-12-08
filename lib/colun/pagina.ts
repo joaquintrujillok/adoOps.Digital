@@ -4,18 +4,21 @@
 
 import { cache } from "react";
 import { requireSession } from "@/lib/dashboard360/auth.actions";
-import { filtrar, type Filtros } from "./agregados";
+import { puedePublicar } from "@/lib/dashboard360/session";
+import { CORTES, filtrar, type Corte, type Filtros } from "./agregados";
 import { leerConfig, listarParticipantes } from "./datos";
-import { NOMBRES_NIVEL } from "./modelo";
+import { ESTADOS_REVISION, NOMBRES_NIVEL } from "./modelo";
 
 export type ParamsColun = Record<string, string | string[] | undefined>;
 
 const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 export const datosColun = cache(async () => {
-  await requireSession();
+  const sesion = await requireSession();
   const [todos, config] = await Promise.all([listarParticipantes(), leerConfig()]);
-  return { todos, config };
+  /** Solo admin o gerente cambian umbrales y el aviso preliminar. */
+  const editor = puedePublicar(sesion);
+  return { todos, config, editor };
 });
 
 export function leerFiltros(sp: ParamsColun): Filtros {
@@ -23,7 +26,10 @@ export function leerFiltros(sp: ParamsColun): Filtros {
   return {
     gerencia: uno(sp.gerencia) || undefined,
     nivel: (NOMBRES_NIVEL as string[]).includes(nivel) ? nivel : undefined,
-    sinTardios: uno(sp.tardios) === "no",
+    corte: (CORTES.some((c) => c.id === uno(sp.corte)) ? uno(sp.corte) : uno(sp.tardios) === "no" ? "11nov" : undefined) as
+      | Corte
+      | undefined,
+    revision: ESTADOS_REVISION.some((e) => e.id === uno(sp.revision)) ? uno(sp.revision) : undefined,
   };
 }
 
@@ -41,7 +47,7 @@ export const fmtPct = (x: number) => `${Math.round(x).toLocaleString("es-CL")}%`
 /** Mantiene los filtros globales al armar un enlace a otra vista del tablero. */
 export function conFiltros(ruta: string, sp: ParamsColun, extra: Record<string, string | undefined> = {}) {
   const q = new URLSearchParams();
-  for (const k of ["gerencia", "nivel", "tardios"]) {
+  for (const k of ["gerencia", "nivel", "corte", "tardios"]) {
     const v = uno(sp[k]);
     if (v) q.set(k, v);
   }
@@ -65,4 +71,11 @@ export const COLOR_CUADRANTE: Record<string, string> = {
   "Movilizar talento": "var(--colun-verde-claro)",
   "Desarrollar capacidades": "var(--colun-ambar)",
   Alfabetizar: "var(--colun-rojo)",
+};
+
+/** Revisión de ejercicios: ámbar mientras es preliminar, verde cuando ya pasó por el equipo. */
+export const COLOR_REVISION: Record<string, string> = {
+  preliminar: "var(--colun-ambar)",
+  revisada: "var(--colun-verde-claro)",
+  segunda: "var(--colun-verde)",
 };

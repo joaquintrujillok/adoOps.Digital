@@ -205,6 +205,8 @@ export interface Participante {
   brechasDiseno: string[];
   referenteInterno: boolean;
   oportunidadIdentificada: boolean;
+  /** Estado de la corrección de los ejercicios 22–24. */
+  revision: EstadoRevision;
 }
 
 /** Del registro del insumo (snake_case) al modelo del tablero. */
@@ -243,6 +245,7 @@ export function desdeInsumo(
     brechasDiseno: g.brechas_diseno ?? [],
     referenteInterno: g.referente_interno,
     oportunidadIdentificada: g.oportunidad_identificada,
+    revision: "preliminar",
   };
 }
 
@@ -258,3 +261,120 @@ export function tieneTarea(p: Pick<Participante, "tareaReal">): boolean {
   const t = (p.tareaReal ?? "").trim();
   return t.length > 3 && !NO_TAREA.test(t);
 }
+
+// ── Revisión humana de los ejercicios 22–24 ─────────────────────────────────
+//
+// La línea base llegó con los ejercicios precorregidos por IA. Cuando el equipo
+// evaluador revisa a una persona, sus puntajes de criterio reemplazan a los
+// preliminares y todo lo que depende de ellos se recalcula con las reglas del
+// instrumento: dimensiones, total, nivel, bloques y brechas. `recalcular` con
+// los mismos criterios del insumo reproduce el insumo exacto (lo prueba el test).
+
+export type EstadoRevision = "preliminar" | "revisada" | "segunda";
+export const ESTADOS_REVISION: { id: EstadoRevision; nombre: string }[] = [
+  { id: "preliminar", nombre: "Preliminar (IA)" },
+  { id: "revisada", nombre: "Revisada" },
+  { id: "segunda", nombre: "Con segunda revisión" },
+];
+export const VALORES_RUBRICA = [0, 2, 3, 5];
+export type CriteriosEjercicios = { ej22: number[]; ej23: number[]; ej24: number[] };
+
+export function criteriosEjerciciosValidos(c: unknown): c is CriteriosEjercicios {
+  if (!c || typeof c !== "object") return false;
+  const x = c as Record<string, unknown>;
+  return (Object.keys(CRITERIOS_EJERCICIO) as (keyof typeof CRITERIOS_EJERCICIO)[]).every(
+    (k) =>
+      Array.isArray(x[k]) &&
+      (x[k] as unknown[]).length === CRITERIOS_EJERCICIO[k].length &&
+      (x[k] as unknown[]).every((v) => VALORES_RUBRICA.includes(v as number)),
+  );
+}
+
+const sumar = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+export function recalcular(p: Participante, c: CriteriosEjercicios): Participante {
+  const ej22 = { criterios: c.ej22, total: sumar(c.ej22) };
+  const ej23 = { criterios: c.ej23, total: sumar(c.ej23) };
+  const ej24 = { criterios: c.ej24, total: sumar(c.ej24) };
+  const casosDe = (dim: DimensionId) => sumar(CASOS.filter((k) => k.dim === dim).map((k) => p.casos[k.p] ?? 0));
+  const dimensiones: Record<DimensionId, number> = {
+    instrucciones_validacion: casosDe("instrucciones_validacion") + ej22.total,
+    procesos_soluciones: casosDe("procesos_soluciones") + ej23.total,
+    seguridad_criterio: casosDe("seguridad_criterio"),
+    asistentes: casosDe("asistentes") + ej24.total,
+  };
+  const total = p.casosTotal + ej22.total + ej23.total + ej24.total;
+
+  const brechasProductividad = [
+    total < 60 && "Total < 60",
+    dimensiones.instrucciones_validacion < 18 && "Instrucciones y validación < 18/30",
+    ej22.total < 10 && "Ejercicio 22 < 10/20",
+    dimensiones.seguridad_criterio < 10 && "Seguridad < 10/15",
+    !(p.casos.p15 > 0) && "Pregunta 15 incorrecta",
+  ].filter(Boolean) as string[];
+  const brechasDiseno = [
+    ...brechasProductividad,
+    ...([
+      total < 75 && "Total < 75",
+      dimensiones.procesos_soluciones < 28 && "Procesos y soluciones < 28/40",
+      ej23.total < 15 && "Ejercicio 23 < 15/20",
+      dimensiones.asistentes < 10 && "Asistentes < 10/15",
+    ].filter(Boolean) as string[]),
+  ];
+  const estado = (b: string[]) => (b.length ? "Requiere refuerzo previo" : "Recomendado");
+
+  return {
+    ...p,
+    ej22,
+    ej23,
+    ej24,
+    dimensiones,
+    total,
+    nivel: nivelDe(total),
+    bloqueProductividad: estado(brechasProductividad),
+    brechasProductividad,
+    bloqueDiseno: estado(brechasDiseno),
+    brechasDiseno,
+  };
+}
+
+/**
+ * Dispuesto a compartir (pregunta 25, C o D) no es lo mismo que idóneo para el
+ * rol de referente: el referente potencial además tiene nivel aplicado o
+ * superior. `referenteInterno` del insumo es solo la disposición.
+ */
+export const esReferentePotencial = (p: Participante) => p.referenteInterno && p.total >= 60;
+
+// ── Portafolio de oportunidades: clasificación editable ─────────────────────
+//
+// Cada tarea declarada (P26) se clasifica a mano. Todo parte "por validar":
+// una tarea declarada no es un proyecto validado.
+
+export const POR_VALIDAR = "Por validar";
+export const CAMPOS_OPORTUNIDAD = [
+  { id: "tipo", nombre: "Tipo de iniciativa", opciones: ["Documentos y comunicaciones", "Análisis de datos e informes", "Asistente especializado (Gem)", "Automatización o flujo", "Mejora de proceso", "Otro"] },
+  { id: "impacto", nombre: "Impacto esperado", opciones: ["Alto", "Medio", "Bajo"] },
+  { id: "datos", nombre: "Datos disponibles", opciones: ["Ordenados y accesibles", "Dispersos", "Requieren limpieza", "Sin acceso"] },
+  { id: "factibilidad", nombre: "Factibilidad", opciones: ["Alta", "Media", "Baja"] },
+  { id: "riesgo", nombre: "Riesgo", opciones: ["Bajo", "Medio", "Alto"] },
+  { id: "estado", nombre: "Estado", opciones: ["Idea", "Validación", "Piloto", "Implementación"] },
+] as const;
+export type CampoOportunidad = (typeof CAMPOS_OPORTUNIDAD)[number]["id"];
+
+export interface Clasificacion {
+  proceso: string | null;
+  tipo: string | null;
+  impacto: string | null;
+  datos: string | null;
+  factibilidad: string | null;
+  riesgo: string | null;
+  responsable: string | null;
+  /** null = por validar. */
+  estado: string | null;
+  actualizadoPor: string | null;
+  actualizadoEn: string | null;
+}
+export const SIN_CLASIFICACION: Clasificacion = {
+  proceso: null, tipo: null, impacto: null, datos: null, factibilidad: null, riesgo: null, responsable: null, estado: null,
+  actualizadoPor: null, actualizadoEn: null,
+};

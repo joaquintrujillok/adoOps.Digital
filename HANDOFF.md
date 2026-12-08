@@ -1,4 +1,4 @@
-# Handoff — Colún · IA en acción — 2026-12-07 (Parte 2)
+# Handoff — Colún · IA en acción — 2026-12-08 (V2: ajustes de Nelson y Parte 3)
 
 Rama `feat/colun` (worktree `~/Proyectos/adoOps.Digital-colun`, cortada de `origin/main` 8bb9e3c). Encargo completo en
 `_insumos/colun/PROMPT_colun_dashboard.md` (fuera del repo, en el checkout principal `~/Proyectos/adoOps.Digital/_insumos/`).
@@ -8,8 +8,8 @@ Rama `feat/colun` (worktree `~/Proyectos/adoOps.Digital-colun`, cortada de `orig
 | Parte | Estado | Plazo |
 |---|---|---|
 | Seed + Parte 1 · tablero de línea base | En producción desde el 07-12 (PR #9, deploy con `npm run desplegar`) | hoy, 07-dic |
-| Parte 2 · formulario de salida `/colun/salida` | Hecho en la rama `feat/colun-salida`, probado de punta a punta en 375 px; **sin commit ni deploy**. Tabla `colun_salida` ya creada en producción (vacía) | publicado antes del mié 09-dic |
-| Parte 3 · vista de contraste | Pendiente | antes del lun 14-dic |
+| Parte 2 · formulario de salida `/colun/salida` | En producción desde el 07-12 (PR #11) | publicado antes del mié 09-dic |
+| V2 · ajustes de Nelson (3 tandas) + Parte 3 · contraste | Rama `feat/colun-v2` (desde `ebf44d2`), **sin commit ni deploy**. Tablas nuevas ya creadas en producción (vacías) | antes del lun 14-dic |
 
 Presentación de Nelson a Colún: martes 15-dic, 10:00.
 
@@ -61,13 +61,30 @@ node scripts/colun-seed.mjs ../adoOps.Digital/_insumos/colun "<ruta al CSV crudo
 
 El CSV crudo viene en `~/Downloads/assesmentcolun.zip` (zip dentro de zip; usar `ditto -x -k`, `unzip` falla con el nombre). El seed es idempotente por correo. **Hay una sola base: esto escribe en producción.** Ya corrido el 07-12-2026: 221 filas, 37 tardías, 221 con texto de ejercicios.
 
+## V2 · ajustes de Nelson (docx `Colun_Ajustes_dashboard_V2_simple`)
+
+Navegación nueva: Resumen ejecutivo · Competencias y brechas (`/bloques`) · Adopción · Gerencias · Talento interno (`/talento`) · Portafolio de oportunidades (`/oportunidades`) · Estrategia de continuidad (`/matriz`) · Evaluación e impacto (`/contraste` y `/salida`, con sub-pestañas) · Personas.
+
+- **Filtro de fecha** `?corte=4nov|11nov` (117 / 184 / todas 221). `?tardios=no` sigue funcionando como alias de `11nov`.
+- **Revisión humana de 22–24**: formulario en la ficha `/personas/[id]#revision`, con la respuesta, la rúbrica 0/2/3/5 precargada con la precorrección IA y "Guardar y pasar a la siguiente pendiente". Tabla `colun_revision`; sin fila = preliminar. La primera persona que guarda deja "revisada"; si guarda otra, "con segunda revisión". Al leer, `recalcular()` (en `modelo.ts`) rehace ejercicios, dimensiones, total, nivel, bloques y brechas; el test prueba que con los criterios del insumo reproduce exacto a las 221. Insignia del encabezado: "x de 221 revisadas". Filtro `?revision=` en Personas y columna en el CSV.
+- **Umbrales**: `guardarMatriz` / `restablecerMatriz` / `fijarPreliminar` solo para admin o gerente (`puedePublicar`); cada cambio queda en `colun_config_log` y se lista en la matriz.
+- **Parte 3 · contraste** (`/contraste`, `lib/colun/contraste.ts`, funciones puras): n inicial / final / emparejados / sin pareja; competencias solo con corrección completa (promedios, % por dimensión, movimiento de nivel); adopción en pp (P16–P20 vs P6, P7, P8, P9, P5); transferencia P22 (D/E/F y E/F); tiempos P24 con mediana y n, registrado aparte de estimado; P25, P26, P27 (4–5); por bloque (sin "ninguno"); matriz actualizada (puntaje de salida + P22 B–F) con quién cambia; pie obligatorio. Filtro de bloque propio; los globales se aplican a la línea base. Antes/después también en la ficha de salida.
+- **Resumen ejecutivo**: 5 hallazgos que se recalculan con filtros; casos vs ejercicios en 0–100 con la brecha marcada; dimensiones en %, títulos que dicen el hallazgo.
+- **Colores**: rojo solo para alertas, verde para cumplimiento, celeste neutro (default de `Barras` y `Logro`), ámbar para pendiente; siempre con texto y n.
+- **Gerencias**: ordenadas por puntaje, promedio general como barra y fila de referencia, aviso n < 10.
+- **Matriz**: "nivel aplicado o superior (≥ 60)"; nota P11 D (5, tarea sin acceso) vs E (53, sin tarea); ★ referente potencial vs ☆ solo dispuesto.
+- **Talento interno**: 45 dispuestos (P25 C/D) vs 37 referentes potenciales (dispuestos + total ≥ 60), por gerencia.
+- **Adopción**: frecuencia, autonomía, aplicaciones (P10), acceso, barreras primero; nota de selección múltiple.
+- **Portafolio**: clasificación editable por tarea (proceso, tipo, impacto, datos, factibilidad, riesgo, responsable, estado idea/validación/piloto/implementación), todo "por validar" por defecto; tabla `colun_oportunidad`. Aviso: 122 tareas ≠ 163 con P11 A/B/C ≠ proyectos validados.
+- **Excluido**: vistas de difusión con permisos (hasta acordar accesos con Nelson).
+
 ## Verificación
 
 ```bash
 COLUN_INSUMOS=../adoOps.Digital/_insumos/colun npm run test:colun
 ```
 
-Incluye `tests/colun-salida.test.ts`: 28 preguntas y tipos, textos idénticos al instrumento, la clave fuera del módulo del navegador, validaciones y puntuación. 10/10 el 07-12.
+Incluye `tests/colun-salida.test.ts`: 28 preguntas y tipos, textos idénticos al instrumento, la clave fuera del módulo del navegador, validaciones y puntuación, y el contraste con 5 salidas ficticias. 11/11 el 08-12 (el de cifras incluye `recalcular` contra las 221 y los cortes 117/184). Verificado en el navegador el 08-12 (escritorio y 375 px, sin desborde): resumen, filtros 117/184 y alias `tardios=no`, revisión de la persona 1 (56 → 61, sube a Aplicado y a Activar proyecto), registro de umbrales, contraste y antes/después con 5 salidas ficticias, clasificación del portafolio. Todos los datos de prueba se borraron (colun_salida, colun_revision, colun_oportunidad y colun_config_log en 0).
 
 `tests/colun-cifras.test.ts` comprueba las cifras de control del encargo (n, promedio 59,1, mediana 61, niveles, dimensiones, componentes, bloques, cuadrantes, referentes 45, uso diario 27 %, gerencias, 37 tardíos, 122 tareas) contra el JSON y contra la base, con las mismas funciones que pinta la pantalla. 2/2 en verde el 07-12. `tsc`, `eslint` y `next build` ok.
 
@@ -83,9 +100,9 @@ Incluye `tests/colun-salida.test.ts`: 28 preguntas y tipos, textos idénticos al
 ## Pendiente
 
 - Commit, PR y deploy: `colun_*` ya existen en producción, así que el orden "tablas antes que código" está cumplido.
-- **Parte 2: publicar** (commit, PR, deploy) antes del mié 09-dic y pasarle el enlace a Pablo.
+- **V2: commit, PR y deploy** de `feat/colun-v2` antes del lun 14-dic. Las tablas `colun_revision`, `colun_config_log` y `colun_oportunidad` ya existen en producción.
+- Preguntar a Nelson de dónde sale su 220 (el CSV crudo tiene 221 filas y 221 correos únicos).
 - **"Sugerir con IA" sin probar contra el modelo real**: en local no hay clave (`OPENAI_API_KEY` y `ZAI_API_KEY` vacías en `.env.local`); se probó el mensaje de error. En Vercel están ambas: usará Z.ai `glm-5.2` (o `COLUN_CORRECTOR_MODEL`). Probar con una respuesta real después del deploy.
-- Parte 3 (contraste, antes del lun 14-dic). Probar con 5 respuestas de salida ficticias y borrarlas después.
 - `next build` se detiene una vez por un aviso de seguridad de Next 16.4.1 y pasa al reintentar; hay un worktree aparte `adoOps.Digital-sec` (rama `sec/next-16.4.1`) para eso.
 - Limpiar al cerrar: entrada `adoops-colun` en `~/Proyectos/.claude/launch.json`.
 - Vercel no desplegó solo el merge del PR #9 a `main` (sin registro de deploy para `c408b8f`); la configuración está bien. En el próximo merge, revisar que aparezca el deploy en ~2 min; si vuelve a fallar, reconectar el repo en Vercel → Settings → Git.

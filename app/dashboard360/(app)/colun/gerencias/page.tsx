@@ -10,7 +10,10 @@ import { cargar, COLOR_NIVEL, conFiltros, fmt1, fmtPct, type ParamsColun } from 
 export default async function GerenciasColun({ searchParams }: { searchParams: Promise<ParamsColun> }) {
   const { ps, sp } = await cargar(searchParams);
   if (ps.length === 0) return <SinResultados />;
-  const filas = porGerencia(ps);
+  // De mayor a menor puntaje; "Sin clasificar" siempre al final.
+  const filas = porGerencia(ps).sort((a, b) =>
+    a.gerencia === SIN_CLASIFICAR ? 1 : b.gerencia === SIN_CLASIFICAR ? -1 : b.promedio - a.promedio,
+  );
   const clasificadas = filas.filter((f) => f.gerencia !== SIN_CLASIFICAR);
   const sinClasificar = filas.find((f) => f.gerencia === SIN_CLASIFICAR);
   const general = promedio(ps.map((p) => p.total));
@@ -26,8 +29,21 @@ export default async function GerenciasColun({ searchParams }: { searchParams: P
           {g.gerencia}
         </Link>
       </td>
-      <td className="colun-num">{g.n}</td>
-      <td className="colun-num font-semibold">{fmt1(g.promedio)}</td>
+      <td className="colun-num">
+        {g.n}
+        {g.n < 10 && (
+          <span className="ml-1 rounded bg-[#fbf0dc] px-1 text-[10px] font-bold text-[#7a5208]" title="Menos de 10 personas: leer con cautela">
+            n &lt; 10
+          </span>
+        )}
+      </td>
+      <td className="colun-num font-semibold">
+        {fmt1(g.promedio)}{" "}
+        <span className="text-[11px] font-normal text-[var(--d360-muted)]">
+          ({g.promedio >= general ? "+" : "−"}
+          {fmt1(Math.abs(g.promedio - general))})
+        </span>
+      </td>
       <td className="colun-num">{fmtPct(pct(g.aplicadoOMas, g.n))}</td>
       <td className="min-w-[180px]">
         <Composicion
@@ -47,25 +63,37 @@ export default async function GerenciasColun({ searchParams }: { searchParams: P
   return (
     <div className="space-y-6">
       <Seccion
-        titulo="Puntaje promedio por gerencia"
+        titulo={`${clasificadas[0]?.gerencia ?? "—"} lidera con ${fmt1(clasificadas[0]?.promedio ?? 0)}; el promedio general es ${fmt1(general)}`}
         n={ps.length}
-        bajada={`Promedio general: ${fmt1(general)}. Las gerencias con menos de 10 personas se leen con cautela.`}
+        bajada="Puntaje promedio (0–100), de mayor a menor. La barra café es el promedio general, como referencia. Las gerencias con menos de 10 personas (n < 10) se leen con cautela: un caso mueve mucho el promedio."
       >
         <Barras
-          datos={filas.map((g) => ({
-            etiqueta: `${g.gerencia} (${g.n})`,
-            valor: g.promedio,
-            texto: fmt1(g.promedio),
-            color: g.gerencia === SIN_CLASIFICAR ? "#c9c2bb" : g.promedio >= 60 ? "var(--colun-verde)" : "var(--colun-rojo)",
-          }))}
+          datos={[
+            ...clasificadas.map((g) => ({ g, ref: false })),
+            { g: { gerencia: "Promedio general", n: ps.length, promedio: general }, ref: true },
+            ...(sinClasificar ? [{ g: sinClasificar, ref: false }] : []),
+          ]
+            .sort((a, b) =>
+              a.g.gerencia === SIN_CLASIFICAR ? 1 : b.g.gerencia === SIN_CLASIFICAR ? -1 : b.g.promedio - a.g.promedio,
+            )
+            .map(({ g, ref }) => ({
+              etiqueta: ref ? `— Promedio general (${g.n})` : `${g.gerencia} (${g.n})${g.n < 10 ? " · n < 10" : ""}`,
+              valor: g.promedio,
+              texto: fmt1(g.promedio),
+              color: ref ? "var(--colun-cafe)" : g.gerencia === SIN_CLASIFICAR ? "#c9c2bb" : g.promedio >= 60 ? "var(--colun-verde)" : "var(--colun-celeste)",
+            }))}
           anchoEtiqueta={300}
         />
         <p className="mt-3 text-[12px] text-[var(--d360-muted)]">
-          Verde: promedio de 60 o más (Aplicado). Rojo: bajo 60. Gris: sin gerencia clasificada.
+          Verde: promedio de 60 o más (nivel aplicado). Celeste: bajo 60. Café: promedio general. Gris: sin gerencia clasificada.
         </p>
       </Seccion>
 
-      <Seccion titulo="Detalle por gerencia" n={ps.length} bajada="Niveles y logro por dimensión como % del máximo.">
+      <Seccion
+        titulo="Detalle por gerencia: niveles y dimensiones"
+        n={ps.length}
+        bajada="Ordenadas por puntaje. Entre paréntesis, la diferencia con el promedio general. Dimensiones como % de su máximo."
+      >
         <div className="overflow-x-auto">
           <table className="colun-tabla">
             <thead>
@@ -83,6 +111,18 @@ export default async function GerenciasColun({ searchParams }: { searchParams: P
               </tr>
             </thead>
             <tbody>
+              <tr className="bg-[var(--colun-crema)]">
+                <td className="font-bold">Promedio general</td>
+                <td className="colun-num">{ps.length}</td>
+                <td className="colun-num font-bold">{fmt1(general)}</td>
+                <td className="colun-num">{fmtPct(pct(ps.filter((p) => p.total >= 60).length, ps.length))}</td>
+                <td />
+                {DIMENSIONES.map((d) => (
+                  <td key={d.id} className="colun-num font-semibold">
+                    {fmtPct(pct(promedio(ps.map((p) => p.dimensiones[d.id])), d.max))}
+                  </td>
+                ))}
+              </tr>
               {clasificadas.map(fila)}
               {sinClasificar && (
                 <>
