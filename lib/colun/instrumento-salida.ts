@@ -40,14 +40,13 @@ export interface Pregunta {
   introSeccion?: string;
 }
 
-export const TITULO = "EVALUACIÓN DE SALIDA / DICIEMBRE 2026";
-export const SUBTITULO = "Instrumento de contraste y evaluación de impacto";
-export const PROGRAMA = "Programa IA en acción Colun · Cuestionario para participantes";
+export const TITULO = "Evaluación de cierre | IA en acción Colun";
 
 export const INTRO = [
-  "Queremos conocer qué aprendiste durante el programa, cómo utilizas la IA actualmente y qué mejoras has observado en tu trabajo. Tus respuestas permitirán orientar las próximas acciones de formación y adopción de IA.",
-  "Duración estimada: 25–30 minutos. Responde individualmente. En las preguntas 3 a 15 no utilices herramientas de IA ni solicites ayuda. Si desconoces una respuesta, indícalo. En las demás preguntas responde según tu experiencia real; no es necesario haber logrado mejoras. No incluyas información confidencial ni datos personales de terceros.",
-  "Los resultados se utilizarán con fines formativos y de evaluación del programa. Se vincularán con el diagnóstico inicial mediante el correo de trabajo.",
+  "Te invitamos a participar en esta evaluación para conocer cuánto hemos avanzado en el aprendizaje y la aplicación de inteligencia artificial en el trabajo.",
+  "Tus respuestas nos permitirán medir el impacto de la formación e identificar nuevas oportunidades para seguir desarrollando capacidades de IA en Colun.",
+  "Responde individualmente y sin utilizar herramientas de IA en las preguntas 3 a 15. Utiliza tu correo de trabajo para vincular tus resultados con el diagnóstico inicial y evita compartir información confidencial.",
+  "¡Muchas gracias por ser parte de este programa!",
 ];
 
 /** Se muestra en una pantalla propia antes de la pregunta 3. */

@@ -13,7 +13,7 @@ import FormSalida from "@/components/colun/FormSalida";
 import "./salida.css";
 
 export const metadata: Metadata = {
-  title: "Evaluación de salida · IA en acción Colun",
+  title: "Evaluación de cierre · IA en acción Colun",
   robots: { index: false, follow: false },
 };
 
