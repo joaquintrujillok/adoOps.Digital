@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DESPEDIDA, INTRO, PREGUNTAS, PROGRAMA, SUBTITULO, TITULO, textoTiempos, validar, type Respuestas } from "../lib/colun/instrumento-salida";
+import { DESPEDIDA, PREGUNTAS, textoTiempos, validar, type Respuestas } from "../lib/colun/instrumento-salida";
 import { CASOS_SALIDA, puntuar, type Correcciones } from "../lib/colun/salida";
 
 const q = (id: string) => PREGUNTAS.find((p) => p.id === id)!;
@@ -35,7 +35,9 @@ test("los enunciados están tal cual en instrumento_salida.md (si está disponib
       assert.ok(md.includes(o.texto), `Pregunta ${p.n}: la opción «${o.texto}» no coincide`);
     }
   }
-  for (const t of [...INTRO, DESPEDIDA, TITULO, SUBTITULO, PROGRAMA]) assert.ok(md.includes(t), `«${t.slice(0, 40)}…» no coincide`);
+  // La portada (TITULO, INTRO) se reescribió a pedido de Colún el 09-12-2026 y
+  // ya no copia el documento original; solo la despedida se compara.
+  for (const t of [DESPEDIDA]) assert.ok(md.includes(t), `«${t.slice(0, 40)}…» no coincide`);
 });
 
 test("la clave no está en el módulo que llega al navegador", () => {

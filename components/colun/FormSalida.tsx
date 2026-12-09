@@ -18,8 +18,6 @@ import {
   DESPEDIDA,
   INTRO,
   PREGUNTAS,
-  PROGRAMA,
-  SUBTITULO,
   TIPOS_TIEMPO,
   TITULO,
   validar,
@@ -207,11 +205,7 @@ export default function FormSalida() {
         <section className="cs-portada">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={LOGO} alt="Colun" className="cs-portada-logo" />
-          <div className="cs-kicker" style={{ marginTop: 22 }}>
-            {TITULO}
-          </div>
-          <h1 style={{ marginTop: 8 }}>{SUBTITULO}</h1>
-          <p style={{ fontWeight: 600, color: "var(--cs-tinta)" }}>{PROGRAMA}</p>
+          <h1 style={{ marginTop: 22 }}>{TITULO}</h1>
           {INTRO.map((t, k) => (
             <p key={k}>{t}</p>
           ))}
