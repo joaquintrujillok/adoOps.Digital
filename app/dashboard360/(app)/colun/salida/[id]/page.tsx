@@ -1,20 +1,20 @@
 // Colún · Ficha de una evaluación de salida y corrección de los ejercicios 13–15.
 //
 // El evaluador ve la respuesta, los criterios de la rúbrica y marca 0, 2, 3 o 5
-// por criterio. "Sugerir con IA" precarga una propuesta con la misma rúbrica;
-// no cuenta hasta que el evaluador la guarda.
+// por criterio. "Sugerir con IA" precarga una propuesta con la misma rúbrica:
+// mientras nadie guarde una corrección, esa propuesta cuenta como preliminar.
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Etiqueta, Logro, Seccion } from "@/components/colun/piezas";
-import { requireSession } from "@/lib/dashboard360/auth.actions";
+import { candidatosPareja } from "@/lib/colun/contraste";
 import { DIMENSIONES } from "@/lib/colun/modelo";
-import { COLOR_NIVEL } from "@/lib/colun/pagina";
+import { COLOR_NIVEL, datosColun } from "@/lib/colun/pagina";
 import { PREGUNTAS, textoTiempos, type Pregunta, type Respuesta, type Tiempos } from "@/lib/colun/instrumento-salida";
 import { ANCLAJES, CASOS_SALIDA, EJERCICIOS_SALIDA, puntuar } from "@/lib/colun/salida";
-import { salidaPorId } from "@/lib/colun/salida-datos";
+import { listarSalida, salidaPorId } from "@/lib/colun/salida-datos";
 import { participante } from "@/lib/colun/datos";
-import { corregir, sugerir } from "../acciones";
+import { corregir, sugerir, vincular } from "../acciones";
 
 const FECHA = new Intl.DateTimeFormat("es-CL", { dateStyle: "long", timeStyle: "short", timeZone: "America/Santiago" });
 
@@ -39,11 +39,18 @@ export default async function FichaSalida({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  await requireSession();
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const [{ todos, editor }, { id }, sp] = await Promise.all([datosColun(), params, searchParams]);
   const f = Number.isInteger(Number(id)) ? await salidaPorId(Number(id)) : null;
   if (!f) notFound();
-  const s = puntuar(f.respuestas, f.correccion);
+  const s = puntuar(f.respuestas, f.correccion, f.sugerencia);
+  const candidatos =
+    f.participanteId === null && editor
+      ? candidatosPareja(
+          f.correo,
+          todos,
+          new Set((await listarSalida()).map((x) => x.participanteId).filter((x): x is number => x !== null)),
+        )
+      : [];
   const base = f.participanteId !== null ? (await participante(f.participanteId))?.p ?? null : null;
   const filasComparacion = base
     ? [
@@ -85,6 +92,16 @@ export default async function FichaSalida({
                 <Etiqueta color="var(--colun-cafe)">Sin pareja en la línea base</Etiqueta>
               )}
               {s.nivel && <Etiqueta color={COLOR_NIVEL[s.nivel]}>{s.nivel}</Etiqueta>}
+              {s.preliminares.length > 0 && <Etiqueta color="var(--colun-ambar)">Puntaje preliminar IA</Etiqueta>}
+              {editor && base && base.correo !== f.correo && (
+                <form action={vincular} className="inline">
+                  <input type="hidden" name="id" value={f.id} />
+                  <input type="hidden" name="participante" value="" />
+                  <button type="submit" className="text-[11px] font-semibold text-[var(--d360-muted)] hover:text-[var(--colun-rojo)] hover:underline">
+                    Unida a mano con {base.correo} · separar
+                  </button>
+                </form>
+              )}
               {s.bloqueProductividad && (
                 <Etiqueta color={s.bloqueProductividad === "Recomendado" ? "var(--colun-verde)" : "var(--colun-rojo)"}>
                   Productividad: {s.bloqueProductividad}
@@ -103,11 +120,57 @@ export default async function FichaSalida({
               {s.total ?? "—"}
             </div>
             <div className="text-[12px] text-[var(--d360-muted)]">
-              {s.total === null ? `pendiente: falta corregir ${s.pendientes.length} ejercicio(s)` : "de 100"}
+              {s.total === null
+                ? `pendiente: falta corregir ${s.pendientes.length} ${s.pendientes.length === 1 ? "ejercicio" : "ejercicios"}`
+                : s.preliminares.length
+                  ? `de 100 · preliminar: ${s.preliminares.length} de 3 ejercicios con la propuesta de la IA`
+                  : "de 100"}
             </div>
           </div>
         </div>
       </section>
+
+      {(sp.vinculada || sp.desvinculada) && (
+        <p className="rounded-lg bg-[var(--colun-verde-suave)] p-3 text-[13px] font-semibold text-[var(--colun-verde)]">
+          {sp.vinculada ? "Respuesta unida a su línea base." : "Respuesta separada de la línea base."}
+        </p>
+      )}
+
+      {f.participanteId === null && editor && (
+        <Seccion
+          id="pareja"
+          titulo="Unir con su línea base"
+          bajada="El correo no coincide con ninguno del diagnóstico inicial. Si es un error de tipeo, únela a la persona correcta para que cuente en el contraste. Solo sugerencias: revisa antes de unir."
+        >
+          {candidatos.length === 0 ? (
+            <p className="text-[13px] text-[var(--d360-muted)]">
+              No hay correos parecidos en la línea base: probablemente no respondió el diagnóstico inicial.
+            </p>
+          ) : (
+            <ul className="space-y-2 text-[13px]">
+              {candidatos.map(({ p, d }) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--d360-border)] p-3">
+                  <span>
+                    <strong className="break-all">{p.correo}</strong>
+                    <span className="text-[var(--d360-muted)]">
+                      {" "}
+                      · {p.gerencia}
+                      {p.cargo ? ` · ${p.cargo}` : ""} · {d === 0 ? "mismo usuario, otro dominio" : `${d} ${d === 1 ? "letra distinta" : "letras distintas"}`}
+                    </span>
+                  </span>
+                  <form action={vincular}>
+                    <input type="hidden" name="id" value={f.id} />
+                    <input type="hidden" name="participante" value={p.id} />
+                    <button type="submit" className="colun-pildora">
+                      Unir con esta persona
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Seccion>
+      )}
 
       {base && (
         <Seccion
@@ -201,7 +264,7 @@ export default async function FichaSalida({
         {sug && (
           <p className="mb-3 rounded-lg bg-[var(--colun-crema)] p-3 text-[12px] text-[var(--d360-ink-2)]">
             Hay una propuesta de la IA ({sug.modelo}, {FECHA.format(new Date(sug.en))}) precargada donde aún no hay corrección guardada.
-            Revísala: <strong>no cuenta hasta que la guardes</strong>.
+            Mientras nadie la guarde, cuenta como <strong>puntaje preliminar</strong>. Revísala y guarda para confirmarla o ajustarla.
           </p>
         )}
         <form action={corregir} key={`${sug?.en ?? ""}-${JSON.stringify(f.correccion ?? {})}`} className="space-y-5">
@@ -216,7 +279,11 @@ export default async function FichaSalida({
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="text-[14px] font-bold">{e.nombre}</span>
                   <span className="text-[12px] text-[var(--d360-muted)]">
-                    {guardada ? `Guardada por ${guardada.por} · ${s.ejercicios[e.id]} / ${e.max}` : propuesta ? "Propuesta de la IA, sin guardar" : `Pendiente · máx. ${e.max}`}
+                    {guardada
+                      ? `Guardada por ${guardada.por} · ${s.ejercicios[e.id]} / ${e.max}`
+                      : propuesta
+                        ? `Preliminar IA · ${s.ejercicios[e.id]} / ${e.max} · sin revisar`
+                        : `Pendiente · máx. ${e.max}`}
                   </span>
                 </div>
                 <p className="mt-2 whitespace-pre-wrap rounded-lg bg-[var(--colun-crema)] p-3 text-[13px] leading-relaxed">

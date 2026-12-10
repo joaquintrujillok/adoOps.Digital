@@ -6,9 +6,9 @@
 
 import Link from "next/link";
 import { Cifra, Etiqueta, N, Seccion } from "@/components/colun/piezas";
+import { temasP28 } from "@/lib/colun/abiertas";
 import {
   adopcion,
-  BLOQUES_SALIDA,
   competencias,
   emparejar,
   evidencia,
@@ -16,6 +16,7 @@ import {
   impactoTiempo,
   matrizActualizada,
   mejoras,
+  OPCIONES_BLOQUE,
   porBloque,
   transferencia,
   utilidad,
@@ -28,12 +29,48 @@ import { listarSalida } from "@/lib/colun/salida-datos";
 const signo = (x: number, u = "") => `${x > 0 ? "+" : x < 0 ? "−" : "±"}${fmt1(Math.abs(x))}${u}`;
 const opcionesDe = (id: string) => PREGUNTA_POR_ID.get(id)?.opciones ?? [];
 
-/** Dos barras (inicial y salida) con la diferencia en puntos porcentuales. */
-function AntesDespues({ etiqueta, inicial, final, max = 100 }: { etiqueta: string; inicial: number; final: number; max?: number }) {
+/**
+ * Lectura de una diferencia según la dirección deseable (1 = mejor si sube,
+ * −1 = mejor si baja, 0 = no se juzga). Bajo 1 pp se lee "sin cambio". El color
+ * nunca va solo: siempre lleva la palabra.
+ */
+function lectura(d: number, polaridad: 1 | -1 | 0, umbral = 1) {
+  if (Math.abs(d) < umbral) return { texto: "sin cambio", color: "var(--d360-muted)", flecha: "=" };
+  if (polaridad === 0) return { texto: d > 0 ? "sube" : "baja", color: "var(--d360-ink-2)", flecha: d > 0 ? "↑" : "↓" };
+  const bueno = d * polaridad > 0;
+  return { texto: bueno ? "mejora" : "empeora", color: bueno ? "var(--colun-verde)" : "var(--colun-rojo)", flecha: d > 0 ? "↑" : "↓" };
+}
+
+function Diferencia({ d, polaridad, unidad = " pp" }: { d: number; polaridad: 1 | -1 | 0; unidad?: string }) {
+  const l = lectura(d, polaridad);
+  return (
+    <div className="text-right tabular-nums leading-tight" style={{ color: l.color }} title="Diferencia en puntos porcentuales">
+      <div className="font-bold">{signo(d, unidad)}</div>
+      <div className="text-[10px] font-semibold uppercase tracking-[0.04em]">
+        {l.flecha} {l.texto}
+      </div>
+    </div>
+  );
+}
+
+/** Dos barras (inicial y salida) con la diferencia y si es mejora o retroceso. */
+function AntesDespues({
+  etiqueta,
+  inicial,
+  final,
+  polaridad = 1,
+  max = 100,
+}: {
+  etiqueta: string;
+  inicial: number;
+  final: number;
+  polaridad?: 1 | -1 | 0;
+  max?: number;
+}) {
   const ancho = (v: number) => `${Math.min((v / max) * 100, 100)}%`;
   const d = final - inicial;
   return (
-    <div className="grid grid-cols-1 gap-1 text-[12px] sm:grid-cols-[minmax(0,240px)_1fr_72px] sm:items-center sm:gap-3">
+    <div className="grid grid-cols-1 gap-1 text-[12px] sm:grid-cols-[minmax(0,240px)_1fr_84px] sm:items-center sm:gap-3">
       <div className="leading-tight text-[var(--d360-ink-2)]">{etiqueta}</div>
       <div className="space-y-1">
         <div className="flex items-center gap-2">
@@ -49,9 +86,7 @@ function AntesDespues({ etiqueta, inicial, final, max = 100 }: { etiqueta: strin
           <span className="w-10 text-right font-semibold tabular-nums">{fmtPct(final)}</span>
         </div>
       </div>
-      <div className="text-right font-bold tabular-nums" title="Diferencia en puntos porcentuales">
-        {signo(d, " pp")}
-      </div>
+      <Diferencia d={d} polaridad={polaridad} />
     </div>
   );
 }
@@ -66,6 +101,10 @@ function Leyenda() {
         <span className="inline-block h-2.5 w-5 rounded-full bg-[var(--colun-verde)]" /> Salida
       </span>
       <span>pp = puntos porcentuales</span>
+      <span>
+        <strong className="text-[var(--colun-verde)]">mejora</strong> / <strong className="text-[var(--colun-rojo)]">empeora</strong> según
+        lo deseable para cada opción (por ejemplo, que baje «Nunca» es mejora)
+      </span>
     </div>
   );
 }
@@ -76,10 +115,13 @@ function Vacio({ texto }: { texto: string }) {
 
 export default async function ContrasteColun({ searchParams }: { searchParams: Promise<ParamsColun> }) {
   const [{ todos, ps, sp, config, uno, filtros }, filas] = await Promise.all([cargar(searchParams), listarSalida()]);
-  const bloque = BLOQUES_SALIDA.some((b) => b.id === uno("bloque")) ? uno("bloque") : undefined;
+  const bloque = OPCIONES_BLOQUE.some((b) => b.id === uno("bloque")) ? uno("bloque") : "";
   const hayFiltroBase = ps.length < todos.length;
   const todosPares = emparejar(todos, filas);
   const pares = filtrarPares(todosPares, ps, hayFiltroBase, { gerencia: filtros.gerencia, bloque });
+  const paresTodos = filtrarPares(todosPares, ps, hayFiltroBase, { gerencia: filtros.gerencia, bloque: "todos" });
+  const noCursaron = paresTodos.filter((x) => x.f.respuestas.p2 === "D").length;
+  const temas = temasP28(pares.map((x) => x.f));
   const emparejados = pares.filter((x) => x.p);
   const sinPareja = pares.length - emparejados.length;
   const comp = competencias(pares);
@@ -90,7 +132,7 @@ export default async function ContrasteColun({ searchParams }: { searchParams: P
   const mej = mejoras(pares);
   const evid = evidencia(pares);
   const util = utilidad(pares);
-  const bloques = porBloque(pares);
+  const bloques = porBloque(paresTodos);
   const matriz = matrizActualizada(pares, config.matriz);
   const cambian = matriz.filter((m) => m.cambia);
   const vacio = pares.length === 0;
@@ -104,14 +146,23 @@ export default async function ContrasteColun({ searchParams }: { searchParams: P
             Compara a las mismas personas, unidas por correo. Los filtros de gerencia, nivel inicial y fecha se aplican a la línea
             base; el de bloque, a la pregunta 2 de salida.
             {hayFiltroBase && sinPareja === 0 && " Con filtros de línea base, las salidas sin pareja quedan fuera."}
+            {bloque === "" && noCursaron > 0 && (
+              <>
+                {" "}
+                <strong>
+                  Por defecto quedan fuera {noCursaron} {noCursaron === 1 ? "persona que declaró" : "personas que declararon"} no haber
+                  cursado ningún bloque
+                </strong>
+                : no pueden mostrar impacto del programa. Inclúyelas con el filtro de bloque.
+              </>
+            )}
           </>
         }
         acciones={
           <form className="flex items-center gap-2" action="/dashboard360/colun/contraste">
             {["gerencia", "nivel", "corte"].map((k) => (uno(k) ? <input key={k} type="hidden" name={k} value={uno(k)} /> : null))}
-            <select name="bloque" defaultValue={bloque ?? ""} className="colun-campo" aria-label="Bloque cursado">
-              <option value="">Bloque: todos</option>
-              {BLOQUES_SALIDA.map((b) => (
+            <select name="bloque" defaultValue={bloque} className="colun-campo" aria-label="Bloque cursado">
+              {OPCIONES_BLOQUE.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.nombre}
                 </option>
@@ -141,12 +192,27 @@ export default async function ContrasteColun({ searchParams }: { searchParams: P
       ) : (
         <>
           <Seccion
-            titulo={comp.n ? `Competencias: el puntaje promedio pasa de ${fmt1(comp.inicial)} a ${fmt1(comp.final)}` : "Competencias"}
+            titulo={
+              comp.n
+                ? `Competencias: el puntaje promedio ${comp.final - comp.inicial >= 1 ? "sube" : comp.final - comp.inicial <= -1 ? "baja" : "se mantiene"} de ${fmt1(comp.inicial)} a ${fmt1(comp.final)}`
+                : "Competencias"
+            }
             n={comp.n}
-            bajada="Verificado: casos con clave y ejercicios corregidos con la rúbrica. Solo pares con la corrección de salida completa."
+            bajada={
+              <>
+                Verificado: casos con clave y ejercicios 13 a 15 puntuados con la rúbrica. Solo pares con los tres ejercicios puntuados.
+                {comp.preliminares > 0 && (
+                  <strong className="text-[var(--colun-ambar)]">
+                    {" "}
+                    {comp.preliminares} de {comp.n} con puntaje preliminar de la IA, sin revisión humana: el resultado puede cambiar al
+                    revisarlos.
+                  </strong>
+                )}
+              </>
+            }
           >
             {comp.n === 0 ? (
-              <Vacio texto="Aún no hay pares con los ejercicios 13 a 15 corregidos. Corrígelos en Evaluación de salida." />
+              <Vacio texto="Aún no hay pares con los ejercicios 13 a 15 puntuados. Precorrígelos con IA o corrígelos en Evaluación de salida." />
             ) : (
               <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
                 <div className="space-y-3">
@@ -161,7 +227,12 @@ export default async function ContrasteColun({ searchParams }: { searchParams: P
                     </div>
                     <div>
                       <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--d360-muted)]">Diferencia</div>
-                      <div className="text-[36px] font-bold tabular-nums">{signo(comp.final - comp.inicial)}</div>
+                      <div className="text-[36px] font-bold tabular-nums" style={{ color: lectura(comp.final - comp.inicial, 1).color }}>
+                        {signo(comp.final - comp.inicial)}
+                      </div>
+                      <div className="text-[11px] font-bold uppercase" style={{ color: lectura(comp.final - comp.inicial, 1).color }}>
+                        {lectura(comp.final - comp.inicial, 1).flecha} {lectura(comp.final - comp.inicial, 1).texto}
+                      </div>
                     </div>
                   </div>
                   <Leyenda />
@@ -216,6 +287,22 @@ export default async function ContrasteColun({ searchParams }: { searchParams: P
             n={emparejados.length}
             bajada="Declarado por las personas, no verificado. Pares emparejados. En las preguntas de selección múltiple los porcentajes no suman 100."
           >
+            <ul className="mb-5 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+              {adop.map((a) => {
+                const l = lectura(a.resumen.final - a.resumen.inicial, 1);
+                return (
+                  <li key={a.pregunta} className="rounded-xl border border-[var(--d360-border)] p-3 text-[13px]">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--d360-muted)]">{a.titulo}</div>
+                    <div className="mt-1">
+                      Quien {a.resumen.texto}: <strong>{fmtPct(a.resumen.inicial)}</strong> → <strong>{fmtPct(a.resumen.final)}</strong>
+                    </div>
+                    <div className="mt-1 text-[12px] font-bold" style={{ color: l.color }}>
+                      {l.flecha} {signo(a.resumen.final - a.resumen.inicial, " pp")} · {l.texto}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
             <Leyenda />
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
               {adop.map((a) => (
@@ -224,7 +311,7 @@ export default async function ContrasteColun({ searchParams }: { searchParams: P
                     {a.titulo} <span className="font-normal text-[var(--d360-muted)]">· {a.pregunta}{a.multiple ? " · múltiple" : ""}</span>
                   </h3>
                   {a.filas.map((f) => (
-                    <AntesDespues key={f.letra} etiqueta={`${f.letra}. ${f.texto}`} inicial={f.inicial} final={f.final} />
+                    <AntesDespues key={f.letra} etiqueta={`${f.letra}. ${f.texto}`} inicial={f.inicial} final={f.final} polaridad={f.polaridad} />
                   ))}
                 </div>
               ))}
@@ -319,7 +406,11 @@ export default async function ContrasteColun({ searchParams }: { searchParams: P
             </Seccion>
           </div>
 
-          <Seccion titulo="Por bloque cursado" n={pares.length} bajada="Pregunta 2 de salida. No incluye a quienes declararon no haber cursado ningún bloque.">
+          <Seccion
+            titulo="Por bloque cursado"
+            n={paresTodos.length}
+            bajada="Pregunta 2 de salida. Incluye siempre la fila de quienes declararon no haber cursado ningún bloque, como referencia."
+          >
             <div className="overflow-x-auto">
               <table className="colun-tabla">
                 <thead>
@@ -341,12 +432,51 @@ export default async function ContrasteColun({ searchParams }: { searchParams: P
                       <td className="colun-num">{b.nCompetencias}</td>
                       <td className="colun-num">{b.nCompetencias ? fmt1(b.inicial) : "—"}</td>
                       <td className="colun-num">{b.nCompetencias ? fmt1(b.final) : "—"}</td>
-                      <td className="colun-num font-bold">{b.nCompetencias ? signo(b.final - b.inicial) : "—"}</td>
+                      <td className="colun-num font-bold" style={b.nCompetencias ? { color: lectura(b.final - b.inicial, 1).color } : undefined}>
+                        {b.nCompetencias ? `${signo(b.final - b.inicial)} · ${lectura(b.final - b.inicial, 1).texto}` : "—"}
+                      </td>
                       <td className="colun-num">{b.n ? fmtPct(b.aplicada) : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+          </Seccion>
+
+          <Seccion
+            titulo={temas.temas[0]?.n ? `Qué piden para seguir: lo más repetido es «${temas.temas[0].nombre.toLowerCase()}»` : "Qué piden para seguir aplicando IA"}
+            n={temas.conTexto}
+            bajada={
+              <>
+                Pregunta 28, opcional. {temas.conTexto} de {temas.total} escribieron algo con contenido. Clasificación automática por
+                palabras clave: una respuesta puede tener varios temas, así que no suman 100. {temas.sinTema > 0 && `${temas.sinTema} no calzan con ningún tema.`}{" "}
+                Los casos que describieron (preguntas 21 y 23) están en el Portafolio de oportunidades.
+              </>
+            }
+          >
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              {temas.temas
+                .filter((t) => t.n > 0)
+                .map((t) => (
+                  <div key={t.id} className="rounded-xl border border-[var(--d360-border)] p-4">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="text-[13px] font-bold">{t.nombre}</h3>
+                      <span className="whitespace-nowrap text-[13px] tabular-nums">
+                        <strong>{fmtPct(t.pct)}</strong> <span className="text-[11px] text-[var(--d360-muted)]">n = {t.n}</span>
+                      </span>
+                    </div>
+                    <ul className="mt-2 space-y-1.5 text-[12px] text-[var(--d360-ink-2)]">
+                      {t.citas.map((c) => (
+                        <li key={c.id} className="border-l-2 border-[var(--colun-crema)] pl-2">
+                          «{c.texto.length > 220 ? `${c.texto.slice(0, 220)}…` : c.texto}»{" "}
+                          <Link href={`/dashboard360/colun/salida/${c.id}`} className="text-[var(--colun-rojo)] hover:underline">
+                            ver
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
             </div>
           </Seccion>
 

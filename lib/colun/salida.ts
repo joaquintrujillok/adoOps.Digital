@@ -96,8 +96,10 @@ export interface PuntajeSalida {
   casos: Record<string, 0 | 5>;
   casosTotal: number;
   ejercicios: Record<EjercicioId, number | null>;
-  /** Ejercicios aún sin corregir. */
+  /** Ejercicios sin corrección humana ni propuesta de la IA. */
   pendientes: EjercicioId[];
+  /** Ejercicios puntuados con la propuesta de la IA, aún sin revisión humana. */
+  preliminares: EjercicioId[];
   /** Por dimensión; null si depende de un ejercicio sin corregir. */
   dimensiones: Record<DimensionId, number | null>;
   /** null = pendiente de corrección. Nunca se imputa cero. */
@@ -109,17 +111,28 @@ export interface PuntajeSalida {
 
 const suma = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
-export function puntuar(r: Respuestas, corr: Correcciones | null | undefined): PuntajeSalida {
+/**
+ * Puntaje de salida. Por ejercicio manda la corrección humana; si no hay, la
+ * propuesta de la IA cuenta como **preliminar** (igual que la precorrección de
+ * la línea base) y queda listada en `preliminares`. Sin ninguna de las dos, el
+ * ejercicio queda pendiente y el total también: nunca se imputa cero.
+ */
+export function puntuar(r: Respuestas, corr: Correcciones | null | undefined, sug?: SugerenciaIA | null): PuntajeSalida {
   const casos: Record<string, 0 | 5> = {};
   for (const c of CASOS_SALIDA) casos[c.p] = r[c.p] === c.clave ? 5 : 0;
   const casosTotal = suma(Object.values(casos));
 
   const ejercicios = {} as Record<EjercicioId, number | null>;
   const pendientes: EjercicioId[] = [];
+  const preliminares: EjercicioId[] = [];
   for (const e of EJERCICIOS_SALIDA) {
     const c = corr?.[e.id];
+    const ia = sug?.puntajes[e.id];
     if (c && criteriosValidos(e.id, c.criterios)) ejercicios[e.id] = suma(c.criterios);
-    else {
+    else if (ia && criteriosValidos(e.id, ia)) {
+      ejercicios[e.id] = suma(ia);
+      preliminares.push(e.id);
+    } else {
       ejercicios[e.id] = null;
       pendientes.push(e.id);
     }
@@ -159,6 +172,7 @@ export function puntuar(r: Respuestas, corr: Correcciones | null | undefined): P
     casosTotal,
     ejercicios,
     pendientes,
+    preliminares,
     dimensiones,
     total,
     nivel: total === null ? null : nivelDe(total),

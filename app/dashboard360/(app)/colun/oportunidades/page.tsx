@@ -4,7 +4,11 @@
 
 import Link from "next/link";
 import { Etiqueta, Seccion, SinResultados } from "@/components/colun/piezas";
+import { casosDeclarados } from "@/lib/colun/abiertas";
 import { oportunidades } from "@/lib/colun/agregados";
+import { emparejar, filtrarPares } from "@/lib/colun/contraste";
+import { PREGUNTA_POR_ID } from "@/lib/colun/instrumento-salida";
+import { listarSalida } from "@/lib/colun/salida-datos";
 import { clasificaciones } from "@/lib/colun/datos";
 import { CAMPOS_OPORTUNIDAD, CUADRANTES, POR_VALIDAR, SIN_CLASIFICACION, type Clasificacion } from "@/lib/colun/modelo";
 import { cargar, COLOR_CUADRANTE, conFiltros, type ParamsColun } from "@/lib/colun/pagina";
@@ -12,6 +16,11 @@ import { clasificarOportunidad } from "../acciones";
 
 const FECHA = new Intl.DateTimeFormat("es-CL", { dateStyle: "short", timeZone: "America/Santiago" });
 const ESTADOS = [POR_VALIDAR, ...CAMPOS_OPORTUNIDAD.find((c) => c.id === "estado")!.opciones];
+const textoDe = (id: string, v: unknown) => PREGUNTA_POR_ID.get(id)?.opciones?.find((o) => o.valor === v)?.texto ?? "—";
+const recorte = (t: unknown, n: number) => {
+  const x = typeof t === "string" ? t.trim() : "";
+  return x.length > n ? `${x.slice(0, n)}…` : x;
+};
 
 function Ficha({ c }: { c: Clasificacion }) {
   const chips = CAMPOS_OPORTUNIDAD.filter((k) => k.id !== "estado").map((k) => [k.nombre, c[k.id]] as const);
@@ -28,7 +37,7 @@ function Ficha({ c }: { c: Clasificacion }) {
 }
 
 export default async function OportunidadesColun({ searchParams }: { searchParams: Promise<ParamsColun> }) {
-  const [{ ps, sp, config, uno }, clas] = await Promise.all([cargar(searchParams), clasificaciones()]);
+  const [{ todos, ps, sp, config, uno, filtros }, clas, filas] = await Promise.all([cargar(searchParams), clasificaciones(), listarSalida()]);
   if (ps.length === 0) return <SinResultados />;
   const todas = oportunidades(ps, config.matriz).map((o) => ({ ...o, c: clas.get(o.p.id) ?? SIN_CLASIFICACION }));
   const cuad = CUADRANTES.find((x) => x.id === uno("c"))?.id;
@@ -37,6 +46,9 @@ export default async function OportunidadesColun({ searchParams }: { searchParam
   const lista = todas.filter((o) => (!cuad || o.cuadrante === cuad) && (!estado || estadoDe(o.c) === estado));
   const conP11 = ps.filter((p) => config.matriz.oportunidad.includes(p.infoTarea)).length;
   const validadas = todas.filter((o) => o.c.estado && o.c.estado !== "Idea").length;
+  const paresCierre = filtrarPares(emparejar(todos, filas), ps, ps.length < todos.length, { gerencia: filtros.gerencia, bloque: "todos" });
+  const gerenciaDe = new Map(paresCierre.map((x) => [x.f.id, x.p?.gerencia ?? null]));
+  const casos = casosDeclarados(paresCierre.map((x) => x.f));
   const enlace = (extra: Record<string, string | undefined>) =>
     conFiltros("/dashboard360/colun/oportunidades", sp, { c: cuad, estado: estado || undefined, ...extra });
 
@@ -137,6 +149,44 @@ export default async function OportunidadesColun({ searchParams }: { searchParam
           ))}
         </div>
         {lista.length === 0 && <p className="text-[13px] text-[var(--d360-muted)]">No hay tareas con estos filtros.</p>}
+      </Seccion>
+
+      <Seccion
+        titulo={`Casos de la evaluación de cierre: ${casos.length} ${casos.length === 1 ? "persona dice" : "personas dicen"} haber aplicado IA en una tarea real`}
+        n={casos.length}
+        bajada="Preguntas 21 y 23 de la evaluación de cierre, de quienes marcaron en la 22 que la probaron en una tarea real, la usan repetidamente o la incorporaron al proceso del equipo. Declarado y por validar: la evidencia que informaron (pregunta 26) va junto a cada caso."
+      >
+        {casos.length === 0 ? (
+          <p className="text-[13px] text-[var(--d360-muted)]">Todavía no hay casos declarados con estos filtros.</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            {casos.map((f) => (
+              <article key={f.id} className="rounded-xl border border-[var(--d360-border)] p-4 text-[13px]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Etiqueta color={f.respuestas.p22 === "D" ? "var(--colun-celeste)" : "var(--colun-verde)"}>
+                    {textoDe("p22", f.respuestas.p22).replace(/\.$/, "")}
+                  </Etiqueta>
+                  <Etiqueta color="var(--colun-ambar)">Por validar</Etiqueta>
+                  <span className="text-[11px] text-[var(--d360-muted)]">
+                    {gerenciaDe.get(f.id) ?? "Sin pareja en la línea base"} · {textoDe("p2", f.respuestas.p2).split(" · ")[0]}
+                  </span>
+                </div>
+                <p className="mt-2 leading-relaxed">{recorte(f.respuestas.p21, 420)}</p>
+                {!!recorte(f.respuestas.p23, 1) && (
+                  <p className="mt-2 text-[12px] leading-relaxed text-[var(--d360-ink-2)]">
+                    <strong>Resultado:</strong> {recorte(f.respuestas.p23, 300)}
+                  </p>
+                )}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--d360-muted)]">
+                  <span>Evidencia: {textoDe("p26", f.respuestas.p26)}</span>
+                  <Link href={`/dashboard360/colun/salida/${f.id}`} className="font-semibold text-[var(--colun-rojo)] hover:underline">
+                    Ver respuesta completa →
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </Seccion>
     </div>
   );

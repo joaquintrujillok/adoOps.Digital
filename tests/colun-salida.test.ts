@@ -204,3 +204,59 @@ test("contraste: n, competencias solo con corrección completa, adopción en pp 
     [4, "Alfabetizar", "Activar proyecto"],
   ]);
 });
+
+test("propuesta de la IA: cuenta como preliminar; la corrección humana manda", () => {
+  const sug = { puntajes: { ej13: [5, 5, 5, 5], ej14: [3, 3, 3, 3], ej15: [2, 2] }, motivos: {}, modelo: "t", en: "" };
+  const s = puntuar(todasBien, null, sug);
+  assert.equal(s.total, 50 + 20 + 12 + 4);
+  assert.deepEqual(s.preliminares, ["ej13", "ej14", "ej15"]);
+  const mixta = puntuar(todasBien, { ej14: { criterios: [5, 5, 5, 5], por: "t", en: "" } }, sug);
+  assert.deepEqual(mixta.preliminares, ["ej13", "ej15"]);
+  assert.equal(mixta.ejercicios.ej14, 20, "la corrección guardada reemplaza a la propuesta");
+  const mala = puntuar(todasBien, null, { ...sug, puntajes: { ...sug.puntajes, ej15: [4, 4] } });
+  assert.equal(mala.total, null, "una propuesta fuera de la rúbrica no cuenta");
+  assert.deepEqual(mala.pendientes, ["ej15"]);
+});
+
+test("contraste: por defecto quedan fuera quienes no cursaron; candidatos de pareja", async () => {
+  const { candidatosPareja, OPCIONES_BLOQUE } = await import("../lib/colun/contraste");
+  const todos = [base(1, 50, "Comercial"), base(2, 70, "Comercial")];
+  const pares = emparejar(todos, [salida(1, 1, {}, corrTope), salida(2, 2, { p2: "D" }, corrTope)]);
+  assert.deepEqual(filtrarPares(pares, todos, false, {}).map((x) => x.f.id), [1]);
+  assert.deepEqual(filtrarPares(pares, todos, false, { bloque: "todos" }).map((x) => x.f.id), [1, 2]);
+  assert.deepEqual(filtrarPares(pares, todos, false, { bloque: "D" }).map((x) => x.f.id), [2]);
+  assert.equal(OPCIONES_BLOQUE[0].id, "");
+
+  // p1@x.cld: mismo usuario con otro dominio (0) o a dos letras de p2@x.cl (2); excluye a quien ya tiene salida.
+  assert.deepEqual(candidatosPareja("p1@x.cld", todos, new Set()).map((x) => [x.p.id, x.d]), [[1, 0], [2, 2]]);
+  assert.deepEqual(candidatosPareja("p1@x.cld", todos, new Set([1])).map((x) => x.p.id), [2]);
+  assert.deepEqual(candidatosPareja("alguien.distinto@otra.cl", todos, new Set()), []);
+});
+
+test("adopción: polaridad y resumen para leer si el cambio es bueno", () => {
+  const todos = [base(1, 50, "Comercial")];
+  const [a] = adopcion(emparejar(todos, [salida(1, 1, {}, corrTope)]));
+  assert.equal(a.titulo, "Frecuencia de uso");
+  assert.equal(a.filas.find((f) => f.letra === "A")!.polaridad, -1, "más «Nunca» es peor");
+  assert.equal(a.filas.find((f) => f.letra === "E")!.polaridad, 1);
+  assert.deepEqual([a.resumen.inicial, a.resumen.final], [0, 100], "B → E: de 0 % a 100 % usa 3+ veces por semana");
+});
+
+test("abiertas: temas de la pregunta 28 y casos declarados", async () => {
+  const { temasP28, casosDeclarados, sinContenido } = await import("../lib/colun/abiertas");
+  const f = (id: number, r: Respuestas) => ({ id, respuestas: r });
+  const filas = [
+    f(1, { p28: "Más talleres prácticos por área de trabajo", p22: "E", p21: "Automaticé el reporte de stock" }),
+    f(2, { p28: "Tiempo para practicar fuera del horario", p22: "A", p21: "no apliqué" }),
+    f(3, { p28: "no lo sé", p22: "D", p21: "." }),
+    f(4, { p28: ".", p22: "F", p21: "Formulario de clientes con Apps Script" }),
+  ];
+  assert.ok(sinContenido(".") && sinContenido("No lo se") && sinContenido("ninguna sugerencia") && !sinContenido("Tiempo"));
+  const t = temasP28(filas);
+  assert.equal(t.conTexto, 2);
+  const n = (id: string) => t.temas.find((x) => x.id === id)!.n;
+  assert.equal(n("practica"), 2);
+  assert.equal(n("area"), 1);
+  assert.equal(n("tiempo"), 1);
+  assert.deepEqual(casosDeclarados(filas).map((x) => x.id), [4, 1], "D–F con texto, F primero");
+});

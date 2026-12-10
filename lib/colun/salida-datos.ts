@@ -176,3 +176,35 @@ export async function guardarCorreccion(id: number, puntajes: Partial<Record<Eje
 export async function guardarSugerencia(id: number, s: SugerenciaIA) {
   await db.update(colunSalida).set({ sugerencia: s }).where(eq(colunSalida.id, id));
 }
+
+/**
+ * Une (o desune, con `participanteId` null) una salida con su línea base. Para
+ * correos mal escritos: la llave normal es el correo exacto. Una persona de la
+ * línea base no puede quedar unida a dos salidas.
+ */
+export async function vincularSalida(id: number, participanteId: number | null) {
+  if (participanteId !== null) {
+    const [base] = await db
+      .select({ id: colunParticipantes.id })
+      .from(colunParticipantes)
+      .where(eq(colunParticipantes.id, participanteId))
+      .limit(1);
+    if (!base) throw new Error("Esa persona no está en la línea base.");
+    const [otra] = await db
+      .select({ id: colunSalida.id })
+      .from(colunSalida)
+      .where(and(eq(colunSalida.participanteId, participanteId), sql`${colunSalida.id} <> ${id}`))
+      .limit(1);
+    if (otra) throw new Error("Esa persona ya está unida a otra evaluación de salida.");
+  }
+  await db.update(colunSalida).set({ participanteId }).where(eq(colunSalida.id, id));
+}
+
+/** Enviadas con algún ejercicio 13–15 sin corrección humana ni propuesta de la IA. */
+export async function sinPropuestaIA(): Promise<FilaSalida[]> {
+  const filas = await listarSalida();
+  return filas.filter(
+    (f) => f.estado === "completa" && EJERCICIOS_IDS.some((e) => !f.correccion?.[e] && !f.sugerencia?.puntajes[e]),
+  );
+}
+const EJERCICIOS_IDS: EjercicioId[] = ["ej13", "ej14", "ej15"];

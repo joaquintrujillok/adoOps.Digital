@@ -6,7 +6,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/dashboard360/auth.actions";
-import { guardarCorreccion, guardarSugerencia, salidaPorId } from "@/lib/colun/salida-datos";
+import { puedePublicar } from "@/lib/dashboard360/session";
+import { guardarCorreccion, guardarSugerencia, salidaPorId, sinPropuestaIA, vincularSalida } from "@/lib/colun/salida-datos";
 import { EJERCICIOS_SALIDA, type EjercicioId } from "@/lib/colun/salida";
 import { sugerirPuntajes } from "@/lib/colun/sugerir";
 
@@ -37,4 +38,51 @@ export async function sugerir(formData: FormData) {
   await guardarSugerencia(id, r.valor);
   revalidatePath(ruta(id));
   redirect(`${ruta(id)}?sugerido=1`);
+}
+
+async function requireEditor() {
+  const s = await requireSession();
+  if (!puedePublicar(s)) throw new Error("Esta acción requiere rol de admin o gerente.");
+  return s;
+}
+
+/**
+ * Propuesta de la IA para todas las enviadas que no la tienen. Va por tandas
+ * (`TANDA` por clic, `PARALELO` a la vez) para no pasar el tiempo máximo de la
+ * función; cada propuesta se guarda apenas llega, así que un corte no pierde
+ * las ya hechas. Las propuestas cuentan como preliminares, no como corrección.
+ */
+const TANDA = 12;
+const PARALELO = 4;
+export async function precorregirTodas() {
+  await requireEditor();
+  const cola = (await sinPropuestaIA()).slice(0, TANDA);
+  let hechas = 0;
+  let fallas = 0;
+  for (let i = 0; i < cola.length; i += PARALELO) {
+    await Promise.all(
+      cola.slice(i, i + PARALELO).map(async (f) => {
+        const r = await sugerirPuntajes(f.respuestas);
+        if (!r.ok) {
+          fallas++;
+          return;
+        }
+        await guardarSugerencia(f.id, r.valor);
+        hechas++;
+      }),
+    );
+  }
+  revalidatePath("/dashboard360/colun", "layout");
+  redirect(`/dashboard360/colun/salida?precorregidas=${hechas}&fallas=${fallas}`);
+}
+
+export async function vincular(formData: FormData) {
+  await requireEditor();
+  const id = Number(formData.get("id"));
+  const crudo = formData.get("participante");
+  const participanteId = crudo === "" || crudo === null ? null : Number(crudo);
+  if (!Number.isInteger(id) || (participanteId !== null && !Number.isInteger(participanteId))) throw new Error("Datos inválidos.");
+  await vincularSalida(id, participanteId);
+  revalidatePath("/dashboard360/colun", "layout");
+  redirect(`${ruta(id)}?${participanteId === null ? "desvinculada" : "vinculada"}=1`);
 }

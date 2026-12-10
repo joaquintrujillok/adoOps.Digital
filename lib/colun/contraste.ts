@@ -22,6 +22,19 @@ export const BLOQUES_SALIDA = [
   { id: "C", nombre: "Ambos bloques" },
 ] as const;
 
+/**
+ * Filtro de bloque del contraste. Por defecto (`""`) solo quienes cursaron algún
+ * bloque: quien declara "Ninguno de los dos" (P2 = D) no puede mostrar impacto
+ * del programa, y mezclarlo diluye o infla los indicadores.
+ */
+export const OPCIONES_BLOQUE = [
+  { id: "", nombre: "Cursaron algún bloque" },
+  ...BLOQUES_SALIDA,
+  { id: "D", nombre: "No cursaron ninguno" },
+  { id: "todos", nombre: "Todos, incluso quienes no cursaron" },
+] as const;
+export const CURSARON = ["A", "B", "C"];
+
 export interface Par {
   f: FilaSalida;
   s: PuntajeSalida;
@@ -31,7 +44,7 @@ export interface Par {
 
 export interface FiltrosContraste {
   gerencia?: string;
-  /** Letra de la pregunta 2 de salida (A, B o C). */
+  /** Ver `OPCIONES_BLOQUE`: vacío = cursaron (A, B o C); "todos" = sin filtro. */
   bloque?: string;
 }
 
@@ -40,7 +53,7 @@ export function emparejar(todos: Participante[], filas: FilaSalida[]): Par[] {
   const porId = new Map(todos.map((p) => [p.id, p]));
   return filas
     .filter((f) => f.estado === "completa")
-    .map((f) => ({ f, s: puntuar(f.respuestas, f.correccion), p: f.participanteId === null ? null : (porId.get(f.participanteId) ?? null) }));
+    .map((f) => ({ f, s: puntuar(f.respuestas, f.correccion, f.sugerencia), p: f.participanteId === null ? null : (porId.get(f.participanteId) ?? null) }));
 }
 
 /**
@@ -54,8 +67,46 @@ export function filtrarPares(pares: Par[], base: Participante[], hayFiltroBase: 
     (x) =>
       (x.p ? ids.has(x.p.id) : !hayFiltroBase && !f.gerencia) &&
       (!f.gerencia || x.p?.gerencia === f.gerencia) &&
-      (!f.bloque || x.f.respuestas.p2 === f.bloque),
+      enBloque(x.f.respuestas.p2, f.bloque),
   );
+}
+
+function enBloque(p2: unknown, filtro: string | undefined): boolean {
+  if (filtro === "todos") return true;
+  if (!filtro) return CURSARON.includes(p2 as string);
+  return p2 === filtro;
+}
+
+// ── Pareja con la línea base ────────────────────────────────────────────────
+
+function distancia(a: string, b: string): number {
+  const fila = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = fila[0];
+    fila[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const arriba = fila[j];
+      fila[j] = Math.min(fila[j] + 1, fila[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = arriba;
+    }
+  }
+  return fila[b.length];
+}
+
+/**
+ * Personas de la línea base cuyo correo se parece al de una salida sin pareja:
+ * mismo usuario con otro dominio, o pocas letras de diferencia. Solo sugiere;
+ * vincular lo decide una persona. Excluye a quien ya tiene una salida.
+ */
+export function candidatosPareja(correo: string, todos: Participante[], yaVinculados: Set<number>, max = 3) {
+  const c = correo.toLowerCase().trim();
+  const usuario = c.split("@")[0];
+  return todos
+    .filter((p) => !yaVinculados.has(p.id))
+    .map((p) => ({ p, d: p.correo.split("@")[0] === usuario ? 0 : distancia(c, p.correo) }))
+    .filter((x) => x.d <= Math.max(3, Math.floor(c.length / 6)))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, max);
 }
 
 const pctDe = (n: number, d: number) => (d ? (n / d) * 100 : 0);
@@ -73,6 +124,8 @@ export interface Competencias {
   movimiento: Record<Nivel, Record<Nivel, number>>;
   suben: number;
   bajan: number;
+  /** Pares cuyo puntaje de salida usa la propuesta de la IA en algún ejercicio. */
+  preliminares: number;
 }
 
 export function competencias(pares: Par[]): Competencias {
@@ -102,10 +155,33 @@ export function competencias(pares: Par[]): Competencias {
     movimiento,
     suben,
     bajan,
+    preliminares: xs.filter((x) => x.s.preliminares.length > 0).length,
   };
 }
 
 // ── Adopción (declarado) ────────────────────────────────────────────────────
+
+/**
+ * Qué dirección es buena, por opción: 1 = mejor si sube, −1 = mejor si baja,
+ * 0 = intermedia (no se juzga). Sin esto, "+8 pp" no dice si es bueno o malo:
+ * más "Nunca" es peor, más "Todos los días" es mejor.
+ */
+export const POLARIDAD: Record<string, Record<string, 1 | -1 | 0>> = {
+  frecuencia: { A: -1, B: -1, C: 0, D: 1, E: 1 },
+  usos: { A: 1, B: 1, C: 1, D: 1, E: 1, F: 1, G: 1, H: -1 },
+  autonomia: { A: -1, B: -1, C: 0, D: 1, E: 1 },
+  barreras: { A: -1, B: -1, C: -1, D: -1, E: -1, F: -1, G: -1, H: 1, I: -1 },
+  acceso_gemini: { A: 1, B: -1, C: -1, D: -1 },
+};
+
+/** Indicador resumen por pregunta: el grupo de opciones "deseable". */
+const RESUMEN: Record<string, { letras: string[]; texto: string }> = {
+  frecuencia: { letras: ["D", "E"], texto: "usa IA tres o más veces por semana" },
+  usos: { letras: ["F", "G"], texto: "crea asistentes o automatiza tareas" },
+  autonomia: { letras: ["D", "E"], texto: "organiza flujos o configura asistentes" },
+  barreras: { letras: ["H"], texto: "no encuentra dificultades relevantes" },
+  acceso_gemini: { letras: ["A"], texto: "accede a Gemini sin restricciones" },
+};
 
 const ADOPCION = [
   { salida: "p16", inicial: "P6", campo: "frecuencia", titulo: "Frecuencia de uso", multiple: false, de: (p: Participante) => p.frecuencia },
@@ -120,6 +196,7 @@ export interface FilaAdopcion {
   texto: string;
   inicial: number;
   final: number;
+  polaridad: 1 | -1 | 0;
 }
 export interface Adopcion {
   pregunta: string;
@@ -127,23 +204,35 @@ export interface Adopcion {
   multiple: boolean;
   n: number;
   filas: FilaAdopcion[];
+  /** % con alguna de las opciones deseables, antes y después. Siempre: mejor si sube. */
+  resumen: { texto: string; inicial: number; final: number };
 }
 
 /** % por opción, antes y después, solo en pares. Diferencia en puntos porcentuales. */
 export function adopcion(pares: Par[]): Adopcion[] {
   const xs = pares.filter((x) => x.p) as (Par & { p: Participante })[];
-  return ADOPCION.map((a) => ({
-    pregunta: `${a.salida.toUpperCase()} salida vs ${a.inicial} inicial`,
-    titulo: a.titulo,
-    multiple: a.multiple,
-    n: xs.length,
-    filas: Object.entries(OPCIONES[a.campo]).map(([letra, texto]) => ({
-      letra,
-      texto,
-      inicial: pctDe(xs.filter((x) => tiene(a.de(x.p), letra)).length, xs.length),
-      final: pctDe(xs.filter((x) => tiene(resp(x.f.respuestas, a.salida), letra)).length, xs.length),
-    })),
-  }));
+  return ADOPCION.map((a) => {
+    const r = RESUMEN[a.campo];
+    const alguna = (v: unknown) => r.letras.some((l) => tiene(v, l));
+    return {
+      pregunta: `${a.salida.toUpperCase()} salida vs ${a.inicial} inicial`,
+      titulo: a.titulo,
+      multiple: a.multiple,
+      n: xs.length,
+      filas: Object.entries(OPCIONES[a.campo]).map(([letra, texto]) => ({
+        letra,
+        texto,
+        inicial: pctDe(xs.filter((x) => tiene(a.de(x.p), letra)).length, xs.length),
+        final: pctDe(xs.filter((x) => tiene(resp(x.f.respuestas, a.salida), letra)).length, xs.length),
+        polaridad: POLARIDAD[a.campo]?.[letra] ?? 0,
+      })),
+      resumen: {
+        texto: r.texto,
+        inicial: pctDe(xs.filter((x) => alguna(a.de(x.p))).length, xs.length),
+        final: pctDe(xs.filter((x) => alguna(resp(x.f.respuestas, a.salida))).length, xs.length),
+      },
+    };
+  });
 }
 
 // ── Transferencia e impacto (declarado) ─────────────────────────────────────
