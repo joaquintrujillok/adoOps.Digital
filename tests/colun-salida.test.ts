@@ -260,3 +260,38 @@ test("abiertas: temas de la pregunta 28 y casos declarados", async () => {
   assert.equal(n("tiempo"), 1);
   assert.deepEqual(casosDeclarados(filas).map((x) => x.id), [4, 1], "D–F con texto, F primero");
 });
+
+test("exportación: una fila por par, textos traducidos, vacío sin corrección y CSV sin fórmulas", async () => {
+  const { tablaContraste, tablaRespuestas, tablaCompleta, csv } = await import("../lib/colun/exportar");
+  const todos = [base(1, 50, "Comercial")];
+  const pares = emparejar(todos, [
+    salida(1, 1, { p21: "=HYPERLINK(\"x\")", p24: { antes: 60, despues: 1.5, frecuencia: null, tipo: "estimado", comentario: "" } }, corrTope),
+    salida(2, null, { p25: { calidad: "mejoro_algo" } }, null),
+  ]);
+  const c = tablaContraste(pares, MATRIZ_POR_DEFECTO);
+  const col = (t: string) => c[0].indexOf(t);
+  assert.ok(c.every((f) => f.length === c[0].length), "todas las filas tienen el ancho del encabezado");
+  assert.deepEqual(["Total inicial (/100)", "Total cierre (/100)", "Diferencia", "Lectura"].map((t) => c[1][col(t)]), [50, 100, 50, "mejora"]);
+  assert.equal(c[1][col("Frecuencia de uso inicial")], "Menos de una vez por semana");
+  assert.equal(c[1][col("Frecuencia de uso cierre")], "Todos los días o casi todos");
+  assert.equal(c[2][col("Total cierre (/100)")], null, "sin corrección no es cero");
+  assert.equal(c[2][col("Puntaje de cierre")], "Pendiente");
+
+  const r = tablaRespuestas(pares);
+  assert.ok(r.every((f) => f.length === r[0].length));
+  assert.equal(r[2][r[0].indexOf("P25. Cambio en calidad y exactitud del entregable")], "mejoró algo");
+
+  const texto = csv(tablaCompleta(pares, MATRIZ_POR_DEFECTO));
+  assert.ok(texto.startsWith("﻿Correo;"));
+  assert.ok(texto.includes("\"'=HYPERLINK(\"\"x\"\")\""), "el texto con = no queda como fórmula");
+  assert.ok(texto.includes(";1,5;"), "decimal con coma");
+});
+
+test("xlsx: se puede volver a leer, con tildes, saltos de línea y símbolos", async () => {
+  const { libroXlsx, columna } = await import("../lib/colun/xlsx");
+  const { readSheet } = await import("read-excel-file/node");
+  assert.deepEqual([0, 25, 26, 701, 702].map(columna), ["A", "Z", "AA", "ZZ", "AAA"]);
+  const libro = libroXlsx([{ nombre: "Uno", filas: [["Área", "n"], ["a <b> & \"c\"\n=1+1\u0001", 3.5], [null, 0]] }]);
+  const filas = (await readSheet(Buffer.from(libro))) as unknown[][];
+  assert.deepEqual(filas, [["Área", "n"], ["a <b> & \"c\"\n=1+1", 3.5], [null, 0]]);
+});

@@ -136,6 +136,8 @@ export default async function ContrasteColun({ searchParams }: { searchParams: P
   const matriz = matrizActualizada(pares, config.matriz);
   const cambian = matriz.filter((m) => m.cambia);
   const vacio = pares.length === 0;
+  const descarga = (formato: string) =>
+    conFiltros("/api/dashboard360/colun/contraste/export", sp, { bloque: bloque || undefined, formato });
 
   return (
     <div className="space-y-6">
@@ -159,19 +161,31 @@ export default async function ContrasteColun({ searchParams }: { searchParams: P
           </>
         }
         acciones={
-          <form className="flex items-center gap-2" action="/dashboard360/colun/contraste">
-            {["gerencia", "nivel", "corte"].map((k) => (uno(k) ? <input key={k} type="hidden" name={k} value={uno(k)} /> : null))}
-            <select name="bloque" defaultValue={bloque} className="colun-campo" aria-label="Bloque cursado">
-              {OPCIONES_BLOQUE.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.nombre}
-                </option>
-              ))}
-            </select>
-            <button type="submit" className="colun-pildora">
-              Filtrar
-            </button>
-          </form>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <form className="flex items-center gap-2" action="/dashboard360/colun/contraste">
+              {["gerencia", "nivel", "corte"].map((k) => (uno(k) ? <input key={k} type="hidden" name={k} value={uno(k)} /> : null))}
+              <select name="bloque" defaultValue={bloque} className="colun-campo" aria-label="Bloque cursado">
+                {OPCIONES_BLOQUE.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.nombre}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="colun-pildora">
+                Filtrar
+              </button>
+            </form>
+            {!vacio && (
+              <>
+                <a href={descarga("xlsx")} className="colun-pildora" download title="Antes y después y las 28 respuestas, con los filtros de esta vista">
+                  Descargar Excel
+                </a>
+                <a href={descarga("csv")} className="colun-pildora" download title="Lo mismo en una sola tabla CSV">
+                  Descargar CSV
+                </a>
+              </>
+            )}
+          </div>
         }
       >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
