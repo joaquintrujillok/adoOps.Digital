@@ -135,21 +135,24 @@ export const MODULOS: Modulo[] = [
     id: "diagnostico",
     nombre: "Diagnóstico formativo · panel del vendedor (marca blanca)",
     ruta: "/diagnostico",
-    estado: "demo",
+    // Pasó de demo a produccion para la marcha blanca con dos vendedores de
+    // Enovus: desde ahí entran clientes reales (AGENTS.md: una demo nunca
+    // tiene personas reales).
+    estado: "produccion",
     datos: "mixtos",
-    audiencia: "el equipo comercial de Enovus en una reunión",
+    audiencia: "vendedores de Enovus con cuenta propia (marcha blanca)",
     tablas: ["diag_"],
-    nota: "Una oportunidad ficticia sembrada (ficticio = true); las que se crean en vivo durante la demo quedan en diag_* hasta que se limpian.",
+    nota: "Oportunidades reales de la marcha blanca, más una ficticia sembrada (ficticio = true) para mostrar. Usuarios: scripts/diag-usuario.mts.",
   },
   {
     id: "diagnostico-participante",
     nombre: "Diagnóstico formativo · formulario del participante",
     ruta: "/d/",
-    estado: "demo",
-    datos: "mixtos",
-    audiencia: "quien abre el enlace del diagnóstico desde su celular",
+    estado: "produccion",
+    datos: "reales",
+    audiencia: "colaboradores de los clientes de Enovus, desde su celular",
     tablas: ["diag_respuestas"],
-    nota: "Público y sin sesión; durante la demo responden personas reales de la reunión con correo o seudónimo.",
+    nota: "Público y sin sesión; responden personas reales con correo o seudónimo. No reciben puntaje ni ven claves.",
   },
   {
     id: "pulso-panel",

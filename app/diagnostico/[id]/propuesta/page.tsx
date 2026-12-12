@@ -94,6 +94,7 @@ export default async function Propuesta({ params }: { params: Promise<{ id: stri
         <div className="dg-row" style={{ marginBottom: 8 }}>
           <h2 className="dg-h2" style={{ margin: 0 }}>Informes</h2>
           <span className="dg-spacer" />
+          <a className="dg-btn dg-btn-sm" href={`/api/diagnostico/${op.id}/presentacion`}>Descargar presentación (PowerPoint)</a>
           <form action={generarInforme.bind(null, op.id)}>
             <BotonEnviar className={`dg-btn ${cliente ? "dg-btn-sec" : "dg-btn-acc"} dg-btn-sm`} pendiente="La IA está redactando… (unos segundos)">
               {cliente ? "Volver a redactar con IA" : "Redactar informes con IA"}

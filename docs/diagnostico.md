@@ -81,6 +81,34 @@ un usuario en `diag_usuarios` (`hashClave()` de `lib/diagnostico/sesion.ts`) y
 sus reglas en `diag_reglas`. Sirve de modelo el primer bloque de
 `scripts/diag-sembrar.mts` (tenant, usuario y reglas). El CSS no se toca: los colores salen de `marca`.
 
+## Marcha blanca (desde el 08-12-2026)
+
+- El módulo pasó de `demo` a `produccion` en `lib/modulos.ts`. Desde ahí
+  entran clientes reales.
+- **Cuentas**: `npx tsx scripts/diag-usuario.mts --email … --nombre "…"`. La
+  clave se genera al azar, no se imprime y queda en `.env.diag-usuarios.local`
+  (ignorado por git). Hay que entregarla por un canal privado y borrar la
+  línea. Las opciones son `--listar` y `--reiniciar`.
+- Hoy todos los usuarios de un tenant ven todas sus oportunidades. Separar
+  por vendedor queda pendiente: decisión de Enovus.
+- **Presentación al cliente**: el botón "Descargar presentación (PowerPoint)"
+  en Propuesta (`/api/diagnostico/[id]/presentacion`, `lib/diagnostico/presentacion.ts`)
+  genera 8 láminas editables con la marca del tenant:
+  1. portada;
+  2. qué medimos;
+  3. resultado general;
+  4. logro por dimensión, con un gráfico nativo;
+  5. hallazgos;
+  6. programa;
+  7. próximos pasos;
+  8. cierre con los datos del vendedor.
+
+  Solo lleva cifras agregadas. Se verificó que tiene 0 identificadores.
+- **Marca Enovus**: el azul `#1E00FF` y la tipografía Montserrat vienen de
+  enovus.com. El naranja `#E8590C` es nuestro y está por confirmar. Falta el
+  logo: hay que descargarlo de su sitio con permiso o pedirlo a Enovus, y luego
+  guardarlo como data URI en `diag_tenants.marca.logoUrl`.
+
 ## Antes del deploy
 
 1. **`DIAG_SESSION_SECRET`** (32 caracteres o más) en Vercel, en Production. Sin
