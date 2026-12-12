@@ -10,27 +10,13 @@ import { Etiqueta, Logro, Seccion } from "@/components/colun/piezas";
 import { candidatosPareja } from "@/lib/colun/contraste";
 import { DIMENSIONES } from "@/lib/colun/modelo";
 import { COLOR_NIVEL, datosColun } from "@/lib/colun/pagina";
-import { PREGUNTAS, textoTiempos, type Pregunta, type Respuesta, type Tiempos } from "@/lib/colun/instrumento-salida";
+import { legible, PREGUNTAS } from "@/lib/colun/instrumento-salida";
 import { ANCLAJES, CASOS_SALIDA, EJERCICIOS_SALIDA, puntuar } from "@/lib/colun/salida";
 import { listarSalida, salidaPorId } from "@/lib/colun/salida-datos";
 import { participante } from "@/lib/colun/datos";
 import { corregir, sugerir, vincular } from "../acciones";
 
 const FECHA = new Intl.DateTimeFormat("es-CL", { dateStyle: "long", timeStyle: "short", timeZone: "America/Santiago" });
-
-function legible(p: Pregunta, v: Respuesta | undefined): string {
-  if (v === undefined || v === "") return "—";
-  const txt = (x: string) => {
-    const o = p.opciones?.find((o) => o.valor === x);
-    return o ? `${o.marca ? `${o.marca}. ` : ""}${o.texto}` : x;
-  };
-  if (p.tipo === "unica") return txt(v as string);
-  if (p.tipo === "casillas") return (v as string[]).map(txt).join(" · ");
-  if (p.tipo === "cuadricula")
-    return p.filas!.map((f) => `${f.texto}: ${txt((v as Record<string, string>)[f.id])}`).join("\n");
-  if (p.tipo === "tiempos") return textoTiempos(v as Tiempos);
-  return String(v);
-}
 
 export default async function FichaSalida({
   params,
@@ -340,7 +326,7 @@ export default async function FichaSalida({
               <dt className="text-[var(--d360-ink-2)]">
                 <strong>{p.n}.</strong> {p.enunciado}
               </dt>
-              <dd className="whitespace-pre-wrap break-words font-semibold">{legible(p, r[p.id])}</dd>
+              <dd className="whitespace-pre-wrap break-words font-semibold">{legible(p.id, r[p.id])}</dd>
             </div>
           ))}
         </dl>

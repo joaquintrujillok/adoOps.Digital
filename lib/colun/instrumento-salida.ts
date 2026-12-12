@@ -603,3 +603,19 @@ export function textoTiempos(t: Tiempos): string {
 }
 
 export const PREGUNTA_POR_ID = new Map(PREGUNTAS.map((p) => [p.id, p]));
+
+/** Una respuesta como texto legible: letras y valores traducidos a su opción. */
+export function legible(id: string, v: Respuesta | undefined): string {
+  const p = PREGUNTA_POR_ID.get(id);
+  if (!p || v === undefined || v === "") return "—";
+  const txt = (x: string) => {
+    const o = p.opciones?.find((o) => o.valor === x);
+    return o ? `${o.marca ? `${o.marca}. ` : ""}${o.texto}` : x;
+  };
+  if (p.tipo === "unica") return txt(v as string);
+  if (p.tipo === "casillas") return (v as string[]).map(txt).join(" · ");
+  if (p.tipo === "cuadricula")
+    return p.filas!.map((f) => `${f.texto}: ${txt((v as Record<string, string>)[f.id])}`).join("\n");
+  if (p.tipo === "tiempos") return textoTiempos(v as Tiempos);
+  return String(v);
+}
